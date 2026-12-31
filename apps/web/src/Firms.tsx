@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 type Firm = { owner: string; code: string; name: string; archived: boolean; version: number };
 const url = "/v1/organisations";
 
-export async function request(path: string, method = "GET", body?: object, csrf = "") {
+export async function request(path: string, method = "GET", body?: object, csrf = "", extra: Record<string, string> = {}) {
   const result = await fetch(path, {
     method, signal: AbortSignal.timeout(8000),
-    headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf },
+    headers: method === "GET" ? extra : { ...extra, "Content-Type": "application/json", "X-CSRF-TOKEN": csrf },
     body: JSON.stringify(body),
   });
   if (!result.ok) {
@@ -17,6 +17,7 @@ export async function request(path: string, method = "GET", body?: object, csrf 
 }
 
 export function Firms({ csrf, id }: { csrf: string; id: string }) {
+  const pending = useRef({ payload: "", key: "" });
   const [rows, setRows] = useState<Firm[]>([]);
   const [edit, setEdit] = useState<Firm | null>(null);
   const [busy, setBusy] = useState(true);
@@ -27,7 +28,13 @@ export function Firms({ csrf, id }: { csrf: string; id: string }) {
     try {
       if (change) {
         if (edit) await request(url + "/" + edit.code, "PUT", { ...change, version: edit.version }, csrf);
-        else await request(url, "POST", { code: change.code, name: change.name }, csrf);
+        else {
+          const payload = JSON.stringify(change);
+          if (pending.current.payload !== payload) pending.current = { payload, key: crypto.randomUUID() };
+          await request(url, "POST", { code: change.code, name: change.name }, csrf,
+            { "Idempotency-Key": pending.current.key });
+          pending.current = { payload: "", key: "" };
+        }
       }
       const list = await request(url);
       if (!Array.isArray(list) || list.some(f => !f || typeof f.code !== "string" || typeof f.name !== "string" ||
@@ -46,7 +53,7 @@ export function Firms({ csrf, id }: { csrf: string; id: string }) {
   return (
     <section aria-label="Firm management">
       <h2>Law firms</h2>
-      <p>Use fictional data. Restarting Java clears every firm.</p>
+      <p>Use fictional data. PostgreSQL retains firms across restarts.</p>
       <form key={edit?.code ?? "new-firm:"} onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);

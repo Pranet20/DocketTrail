@@ -1,3 +1,4 @@
+import { Cases } from "./Cases";
 import { useEffect, useState } from "react";
 import { Firms, request } from "./Firms";
 
@@ -66,5 +67,6 @@ export function Workspace() {
       </article>)}
     </fieldset>
     <p role="status">{message === "Checking session…" ? "" : message}</p>
+    {code && <Cases key={code} code={code} {...me} />}
   </section>;
 }

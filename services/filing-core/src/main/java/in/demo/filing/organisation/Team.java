@@ -1,6 +1,7 @@
 package in.demo.filing.organisation;
 
 import java.time.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.*;
 import org.springframework.stereotype.Service;
 
@@ -11,19 +12,31 @@ class Team {
         boolean active() { return expires == null; }
     }
 
-    private final Map<String, Map<String, Grant>> teams = new HashMap<>();
+    private final JdbcTemplate db;
     private final InstantSource clock;
+    private final Scope scope;
 
-    Team() { this(Clock.systemUTC()); }
-    Team(InstantSource clock) { this.clock = clock; }
+    @org.springframework.beans.factory.annotation.Autowired
+    Team(JdbcTemplate db, Scope scope) { this(db, scope, Clock.systemUTC()); }
 
-    private Map<String, Grant> rows(Firm firm) {
-        return teams.computeIfAbsent(firm.code(), key -> new HashMap<>());
+    Team(JdbcTemplate db, Scope scope, InstantSource clock) {
+        this.db = db;
+        this.scope = scope;
+        this.clock = clock;
+    }
+
+    private List<Grant> rows(Firm firm, String user) {
+        return db.query("""
+            select m.* from membership m join firm f on m.firm_id=f.id
+            where f.code=? and (cast(? as text) is null or m.subject=?)
+            """, (r, i) -> new Grant(r.getString("subject"), Role.valueOf(r.getString("role")),
+                r.getString("issuer"), r.getTimestamp("expires") == null ? null : r.getTimestamp("expires").toInstant(),
+                r.getObject("id", UUID.class)), firm.code(), user, user);
     }
 
     Role role(Firm firm, String user) {
         if (firm.owner().equals(user)) return Role.OWNER;
-        Grant grant = rows(firm).get(user);
+        Grant grant = rows(firm, user).stream().findFirst().orElse(null);
         return grant != null && grant.active() && !firm.archived() ? grant.role() : null;
     }
 
@@ -34,7 +47,7 @@ class Team {
     List<Grant> list(Firm firm, String actor) {
         Role role = role(firm, actor);
         if (!manages(role, Role.CLERK)) throw new NoSuchElementException("Team unavailable");
-        return List.copyOf(rows(firm).values());
+        return rows(firm, null);
     }
 
     Grant invite(Firm firm, String actor, String user, Role target) {
@@ -42,23 +55,32 @@ class Team {
             throw new IllegalArgumentException("Supply a Keycloak user ID and role");
         if (!manages(role(firm, actor), target)) throw new NoSuchElementException("Team unavailable");
         if (firm.archived() || firm.owner().equals(user)) throw new IllegalStateException("Unavailable target");
-        Grant old = rows(firm).get(user);
+        Grant old = rows(firm, user).stream().findFirst().orElse(null);
         Instant now = clock.instant();
         if (old != null && (old.active() || now.isBefore(old.expires())))
             throw new IllegalStateException("Already invited or active");
         Grant grant = new Grant(user, target, actor, now.plus(Duration.ofHours(24)), UUID.randomUUID());
-        rows(firm).put(user, grant);
+        UUID tenant = scope.bind(firm.code());
+        db.update("""
+            insert into membership(firm_id,subject,role,issuer,expires,id) values (?,?,?,?,?,?)
+            on conflict (firm_id,subject) do update set role=excluded.role, issuer=excluded.issuer,
+            expires=excluded.expires, id=excluded.id
+            """, tenant, user, target.name(), actor, java.sql.Timestamp.from(grant.expires()), grant.id());
+        scope.log(tenant, actor, "INVITE", grant.id());
         return grant;
     }
 
     Grant accept(Firm firm, String actor, UUID id) {
-        Grant grant = rows(firm).get(actor);
+        Grant grant = rows(firm, actor).stream().findFirst().orElse(null);
         if (grant == null || !grant.id().equals(id)) throw new NoSuchElementException("Invitation unavailable");
         if (firm.archived() || grant.active() || !clock.instant().isBefore(grant.expires())
                 || !manages(role(firm, grant.issuer()), grant.role()))
             throw new IllegalStateException("Invitation no longer valid");
         Grant active = new Grant(actor, grant.role(), grant.issuer(), null, id);
-        rows(firm).put(actor, active);
+        UUID tenant = scope.bind(firm.code());
+        if (db.update("update membership set expires=null where firm_id=? and id=? and expires is not null",
+                tenant, id) != 1) throw new IllegalStateException("Invitation changed");
+        scope.log(tenant, actor, "ACCEPT", id);
         return active;
     }
 
@@ -67,8 +89,12 @@ class Team {
         Grant grant = list(firm, actor).stream().filter(g -> g.id().equals(id)).findFirst().orElseThrow();
         if (!manages(role, grant.role())) throw new NoSuchElementException("Grant unavailable");
         if (firm.archived()) throw new IllegalStateException("Archived firm");
-        rows(firm).remove(grant.user());
-        rows(firm).values().removeIf(g -> !g.active() && g.issuer().equals(grant.user()));
+        UUID tenant = scope.bind(firm.code());
+        db.update("delete from membership where firm_id=? and (subject=? or (issuer=? and expires is not null))",
+            tenant, grant.user(), grant.user());
+        db.update("delete from assignment where firm_id=? and subject=?", tenant, grant.user());
+        db.update("update matter set lead=null, version=version+1 where firm_id=? and lead=?", tenant, grant.user());
+        scope.log(tenant, actor, "REVOKE", id);
         return grant;
     }
 }
