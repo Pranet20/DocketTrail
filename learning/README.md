@@ -21,7 +21,11 @@ The 24-week PRD sequence M1–M8 and later service work remain in scope. Discove
 
 Critical path starts with authenticated actor → durable owner and grant transaction → matter scope → immutable versions → approval digest → payment clearance → outbox → simulator → linked correction. D3 may prepare and export packets. Keep dispatch closed until the D5 fee gate and durable attempt are verified. Start the outbox with the attempt, then benchmark broker delivery on D8. Practitioner validation, authorised interfaces and real provider credentials are separate gates. Keep all local activity synthetic. No live service, court submission, signature or payment. No paid infrastructure, destructive migration or public deployment without approval.
 
-## Day 2 checkpoint
+## Days 2–3 checkpoint
+
+[Packet preparation, review and simulator](Day-3.md) · [Indexed code and explanations](Day-3-source.md). Continue on feature/telangana-packets, stacked on PR 3. Use synthetic data. Runtime scanner and private bucket qualification, hostile-file isolation, profile publishing, richer findings and defect handling remain open. Carry these gates into the next batch. The simulation has no credential or connector for court submission.
+
+## Day 2 checkpoint (historical)
 
 [Database, cases and evidence](Day-2.md) · [Implementation and teaching notes](Day-2-source.md). Continue on feature/postgres-matters. The new branch supersedes the memory storage and missing CI described below. Next address document upload, isolation, quarantine and immutable versions before assembling a filing. See the acceptance register for open gates.
 
