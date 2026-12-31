@@ -1,3 +1,4 @@
+import { Registry } from "./Registry";
 import { Cases } from "./Cases";
 import { useEffect, useState } from "react";
 import { Firms, request } from "./Firms";
@@ -46,6 +47,7 @@ export function Workspace() {
     <p>Your user ID · {me.id}</p>
     <button disabled={busy} onClick={() => void run("logout")}>End app session</button>
     <Firms {...me} />
+    <Registry csrf={me.csrf} />
     <h2>Team access</h2>
     <p>Share your ID with a firm owner. To join, enter the firm code and invitation ID.</p>
     <fieldset disabled={busy}>

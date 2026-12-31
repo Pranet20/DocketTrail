@@ -39,6 +39,8 @@ with sync_playwright() as p:
     a.get_by_text("Saved.").wait_for()
     for page in [a, c]:
         page.get_by_label("Firm code").fill(firm)
+    if os.getenv("TEST_FILING"):
+        a.get_by_label("Role").select_option("ADVOCATE")
     a.get_by_label("Recipient user ID").fill(uid)
     a.get_by_text("Invite", exact=True).click()
     invite = a.locator("article").inner_text().split("Invitation ID ")[1].split()[0]
@@ -65,6 +67,40 @@ with sync_playwright() as p:
     a.get_by_text("Close case").wait_for()
     c.get_by_text("Load cases").click()
     c.get_by_text("Example petition").wait_for()
+    if os.getenv("TEST_FILING"):
+        from io import BytesIO
+
+        from reportlab.pdfgen.canvas import Canvas
+
+        c.get_by_text("Documents and filing").click()
+        for kind in ("PETITION", "AFFIDAVIT", "ANNEXURE"):
+            buffer = BytesIO()
+            pdf = Canvas(buffer)
+            pdf.drawString(60, 720, "Synthetic " + kind)
+            pdf.save()
+            c.get_by_label("Document class").select_option(kind)
+            c.get_by_label("PDF file").set_input_files(
+                {
+                    "name": kind + ".pdf",
+                    "mimeType": "application/pdf",
+                    "buffer": buffer.getvalue(),
+                }
+            )
+            c.get_by_text("Upload or resume", exact=True).click()
+            row = c.locator(".filing div").filter(has_text=kind + ".pdf v1")
+            row.get_by_text("Add to index").click()
+        c.get_by_text("Assemble review PDF").click()
+        c.get_by_text("REVIEW · Simulation", exact=True).wait_for()
+        with c.expect_download() as download:
+            c.get_by_text("Download review PDF").click()
+        assert download.value.path().read_bytes().startswith(b"%PDF")
+        c.get_by_label("Review evidence or correction explanation").fill(
+            "Exercise copy reviewed"
+        )
+        c.get_by_text("Approve reviewed revision").click()
+        c.get_by_text("APPROVED · Simulation", exact=True).wait_for()
+        assert c.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        print("PASS three PDF uploads, assembly, download and approval")
     a.get_by_text("Close case").click()
     a.get_by_text("Reopen case").click()
     a.get_by_text("Close case").wait_for()
