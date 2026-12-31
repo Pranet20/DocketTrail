@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
-import { Firms } from "./Firms";
+import { Workspace } from "./Workspace";
 
 type Connection = "Checking" | "Connected" | "Unavailable";
 
@@ -58,7 +58,7 @@ function App() {
       <button disabled={connection === "Checking"} onClick={() => setAttempt(n => n + 1)}>
         Check connection
       </button>
-      {connection === "Connected" && <Firms />}
+      {connection === "Connected" && <Workspace />}
       <footer>Last check only · No live court connection</footer>
     </main>
   );

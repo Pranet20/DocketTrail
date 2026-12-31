@@ -21,11 +21,11 @@ public class FirmService {
         return repository.find(code).orElseThrow(() -> new NoSuchElementException("Firm not found"));
     }
 
-    public Firm create(String code, String name) {
+    public Firm create(String code, String name, String owner) {
         if (code == null || !code.matches("[a-z][a-z0-9-]{2,31}")) {
             throw new IllegalArgumentException("Use 3–32 lowercase letters, digits or hyphens, starting with a letter.");
         }
-        var firm = new Firm(code, clean(name), "demo-owner", false, 1);
+        var firm = new Firm(code, clean(name), owner, false, 1);
         if (!repository.insert(firm)) {
             throw new IllegalStateException("Code already exists. Refresh the directory.");
         }

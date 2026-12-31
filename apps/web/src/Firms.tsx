@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
 
-type Firm = { code: string; name: string; archived: boolean; version: number };
+type Firm = { owner: string; code: string; name: string; archived: boolean; version: number };
 const url = "/v1/organisations";
 
-async function request(path: string, method = "GET", body?: object) {
+export async function request(path: string, method = "GET", body?: object, csrf = "") {
   const result = await fetch(path, {
     method, signal: AbortSignal.timeout(8000),
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf },
     body: JSON.stringify(body),
   });
   if (!result.ok) {
     const problem = await result.json().catch(() => null);
     throw new Error(problem?.detail ?? "Request failed. Refresh before retrying.");
   }
-  return result.json();
+  return result.status === 204 ? null : result.json();
 }
 
-export function Firms() {
+export function Firms({ csrf, id }: { csrf: string; id: string }) {
   const [rows, setRows] = useState<Firm[]>([]);
   const [edit, setEdit] = useState<Firm | null>(null);
   const [busy, setBusy] = useState(true);
@@ -26,8 +26,8 @@ export function Firms() {
     setBusy(true);
     try {
       if (change) {
-        if (edit) await request(url + "/" + edit.code, "PUT", { ...change, version: edit.version });
-        else await request(url, "POST", { code: change.code, name: change.name });
+        if (edit) await request(url + "/" + edit.code, "PUT", { ...change, version: edit.version }, csrf);
+        else await request(url, "POST", { code: change.code, name: change.name }, csrf);
       }
       const list = await request(url);
       if (!Array.isArray(list) || list.some(f => !f || typeof f.code !== "string" || typeof f.name !== "string" ||
@@ -61,7 +61,7 @@ export function Firms() {
       <p role="status">{message}</p>
       {rows.map(f => <div className="firm" key={f.code}>
         <span>{f.name} · {f.code} · {f.archived ? "Archived" : "Active"} · v{f.version}</span>
-        <button disabled={busy} onClick={() => setEdit(f)}>Edit</button>
+        {f.owner === id && <button disabled={busy} onClick={() => setEdit(f)}>Edit</button>}
       </div>)}
     </section>
   );

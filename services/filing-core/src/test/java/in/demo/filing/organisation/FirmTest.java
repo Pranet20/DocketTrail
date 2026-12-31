@@ -1,11 +1,18 @@
 package in.demo.filing.organisation;
 
-import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import java.time.*;
+import java.util.NoSuchElementException;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static in.demo.filing.organisation.Team.Role.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -14,7 +21,7 @@ class FirmUnitTest {
     void invalidNameNeverWrites() {
         var repo = mock(FirmRepository.class);
         var service = new FirmService(repo);
-        assertThrows(IllegalArgumentException.class, () -> service.create("hyd", "  "));
+        assertThrows(IllegalArgumentException.class, () -> service.create("hyd", "  ", "owner"));
         verifyNoInteractions(repo);
     }
 
@@ -27,26 +34,68 @@ class FirmUnitTest {
     }
 }
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest
+@AutoConfigureMockMvc
 class FirmTest {
+    @Autowired MockMvc http;
+    final String url = "/v1/organisations";
+    final String body = "{\"code\":\"hyd\",\"name\":\" Demo \"}";
+
     @Test
-    void lifecycle(@Autowired TestRestTemplate http) {
-        String url = "/v1/organisations";
-        var input = Map.of("code", "hyd", "name", " Demo ");
-        var result = http.postForEntity(url, input, Firm.class);
-        assertEquals(201, result.getStatusCode().value());
-        assertEquals("Demo", result.getBody().name());
-        assertEquals(409, http.postForEntity(url, input, String.class).getStatusCode().value());
-        assertEquals(400, http.postForEntity(url, Map.of(), String.class).getStatusCode().value());
-        assertEquals(404, http.getForEntity(url + "/absent", String.class).getStatusCode().value());
+    void anonymous() throws Exception {
+        http.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser("owner")
+    void lifecycle() throws Exception {
+        http.perform(post(url)).andExpect(status().isForbidden());
+        http.perform(post(url).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        http.perform(post(url).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isCreated()).andExpect(content().string(org.hamcrest.Matchers.containsString("\"Demo\"")));
+        http.perform(post(url).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isConflict());
         String item = url + "/hyd";
-        var edit = Map.of("name", "City Demo", "archived", true, "version", 1);
-        http.put(item, edit);
-        var saved = http.getForObject(item, Firm.class);
-        assertEquals(new Firm("hyd", "City Demo", "demo-owner", true, 2), saved);
-        var stale = http.exchange(item, org.springframework.http.HttpMethod.PUT, new org.springframework.http.HttpEntity<>(edit), String.class);
-        assertEquals(409, stale.getStatusCode().value());
-        http.put(item, Map.of("name", "City Demo", "archived", false, "version", 2));
-        assertFalse(http.getForObject(url, Firm[].class)[0].archived());
+        http.perform(get(url).with(user("other"))).andExpect(content().string("[]"));
+        http.perform(get(item).with(user("other"))).andExpect(status().isNotFound());
+        http.perform(get(url + "/absent")).andExpect(status().isNotFound());
+        String edit = "{\"name\":\"City Demo\",\"archived\":true,\"version\":1}";
+        http.perform(put(item).with(csrf()).contentType("application/json").content(edit))
+            .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("\"version\":2")));
+        http.perform(put(item).with(csrf()).contentType("application/json").content(edit))
+            .andExpect(status().isConflict());
+        http.perform(put(item).with(csrf()).contentType("application/json")
+            .content(edit.replace("true", "false").replace("1", "2")))
+            .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("\"archived\":false")));
+    }
+}
+
+class TeamTest {
+    InstantSource clock = mock(InstantSource.class);
+    Team team = new Team(clock);
+    Firm firm = new Firm("hyd", "Demo", "owner", false, 1);
+
+    @Test
+    void scopedLifecycle() {
+        when(clock.instant()).thenReturn(Instant.EPOCH);
+        var invite = team.invite(firm, "owner", "admin", ADMIN);
+        assertNull(team.role(firm, "admin"));
+        assertThrows(NoSuchElementException.class, () -> team.accept(firm, "wrong", invite.id()));
+        team.accept(firm, "admin", invite.id());
+        assertEquals(ADMIN, team.role(firm, "admin"));
+        assertThrows(IllegalStateException.class, () -> team.accept(firm, "admin", invite.id()));
+        assertThrows(NoSuchElementException.class, () -> team.invite(firm, "admin", "peer", ADMIN));
+        var pending = team.invite(firm, "admin", "clerk", CLERK);
+        team.remove(firm, "owner", invite.id());
+        assertNull(team.role(firm, "admin"));
+        assertThrows(NoSuchElementException.class, () -> team.accept(firm, "clerk", pending.id()));
+    }
+
+    @Test
+    void expiryBoundary() {
+        when(clock.instant()).thenReturn(Instant.EPOCH, Instant.EPOCH.plusSeconds(86400));
+        var invite = team.invite(firm, "owner", "lawyer", ADVOCATE);
+        assertThrows(IllegalStateException.class, () -> team.accept(firm, "lawyer", invite.id()));
     }
 }

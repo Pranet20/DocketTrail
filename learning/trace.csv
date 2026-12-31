@@ -1,0 +1,204 @@
+ID,Day,Requirement,Related,Acceptance,Status,Implementation,Evidence
+P01,1,Interview three advocates and two clerks,BR-01A/B I01 / 6 h,Record five anonymised handoffs or label assumptions unvalidated.,Open,—,Unverified
+P02,9,Review Telangana writ profile,BR-24A/B I02 / 5 h,"Every demo check links to a clause, scope, date and reviewer status. Unverified rules stay in simulation.",Open,—,Unverified
+P03,7,Prototype the correction queue,BR-15A/B I03 / 6 h,Observe a user finding a defect and its source by keyboard. Record time and errors.,Open,—,Unverified
+P04,1,"Java modules, React shell and CI",BR-01A/B I04 / 7 h,Clean checkout starts Docker dependencies and rejects a forbidden module import.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+P05,1,Sign-in and firm switching,BR-01A/B I05 / 8 h,Two demo firms authenticate. Switching clears previews and cached records.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+P06,2,Migrations and tenant isolation,BR-04A/B I06 / 9 h,Migrate empty and prior schemas. Reuse a connection across firms with zero leaked rows.,Open,—,Unverified
+P07,1,Provision workspace and owner,BR-01A/B Added / 4 h,Retry creates one firm with exactly one owner grant.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+P08,1,Invite a scoped team member,BR-02A/B Added / 5 h,Reject expired invites and a forged admin role.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+P09,1,Revoke membership and reassign work,BR-23A/B Added / 5 h,Revoke immediately even if the successor is unavailable. Retain authorship.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+P10,5,Record actor and scoped history,BR-23A/B Added / 5 h,Audit reader sees allowed metadata only. Original content and direct edits are denied.,Open,—,Unverified
+P11,2,Reusable individual client record,BR-03A/B Added / 4 h,Two namesakes remain distinct. A later edit leaves past snapshots unchanged.,Open,—,Unverified
+P12,2,Lead and matter assignments,BR-04A/B Added / 5 h,Deny a same-firm user without assignment. Allow two authorised clerks.,Open,—,Unverified
+P13,3,Publish versioned demo profiles,BR-24A/B Added / 7 h,Reject self-publication and overlaps. Reopen unsent review on release change.,Open,—,Unverified
+P14,3,New writ and party entry,BR-05A/B I08 / 7 h,Allow new intake without CNR. Resolve one effective profile or pause.,Open,—,Unverified
+P15,2,Resumable private upload,BR-06A/B I07 / 9 h,Resume a dropped upload and obtain one immutable file. Enforce product quotas.,Open,—,Unverified
+P16,2,Quarantine and scan gate,BR-06A/B I07 / 6 h,"Unavailable scanner blocks preview, OCR and assembly. Preserve signed bytes.",Open,—,Unverified
+P17,2,Versioned viewer and ordering,BR-08A/B I09 / 7 h,Reorder clean versions without changing originals. Page navigation works by keyboard.,Open,—,Unverified
+P18,2,"Generate index, ranges and bookmarks",BR-08A/B I09 / 10 h,Replacement moves page 12 to 13. Stop unstable pagination at five passes.,Open,—,Unverified
+P19,2,Prepare profile-sized export parts,BR-08A/B I12 / 6 h,Oversize export is split in order or held for review. Preserve original input.,Open,—,Unverified
+P20,3,Deterministic checks and findings,BR-09A/B I10 / 8 h,A missing annexure blocks approval and links to a source page.,Open,—,Unverified
+P21,3,Warnings and manual evidence,BR-09A/B I10 / 5 h,Record reviewer and reason. Acknowledgement never clears a blocker.,Open,—,Unverified
+P22,3,Manifest-bound advocate approval,BR-10A/B I11 / 8 h,Clerk denied. Old ETag returns 412. Material edits invalidate prior approval.,Open,—,Unverified
+P23,3,Labelled preparation download,BR-10A/B I12 / 4 h,Advocate exports a simulation copy. No submission or receipt appears.,Open,—,Unverified
+P24,5,Itemised INR quote and zero due,BR-11A/B I12 / 4 h,Integer paise sum to the quote. Zero due needs no payment attempt.,Open,—,Unverified
+P25,5,Mock settlement and reconciliation,BR-11A/B I16 / 8 h,Repeated callback credits once. Unknown outcome requires lookup. Wrong amount blocks dispatch.,Open,—,Unverified
+P26,5,Independent mock waiver decision,BR-11A/B I16 / 4 h,Decline returns to quote. Clerk cannot grant waiver.,Open,—,Unverified
+P27,3,Idempotent attempt and polling outbox,BR-12A/B I13 / 10 h,Concurrent requests create one attempt and event. Changed payload with same key conflicts.,Open,—,Unverified
+P28,3,Receive and issue unique receipt,BR-13A/B I13 / 6 h,Duplicate reference returns one receipt. A different manifest is rejected.,Open,—,Unverified
+P29,3,Scrutiny queue and structured return,BR-14A/B I14 / 6 h,Separate reviewer cannot change documents. Empty return fails.,Open,—,Unverified
+P30,3,Assign defects and link replacement,BR-15A/B I14 / 7 h,"A return creates one linked draft. Show reason, owner, location and resolution.",Open,—,Unverified
+P31,3,Compare revisions and re-present,BR-15A/B I14 / 8 h,Show changed pages and files. Recheck eligibility and require fresh approval. Preserve predecessor.,Open,—,Unverified
+P32,3,Registration and team timeline,BR-16A/B I14 / 5 h,Two identical decisions yield one simulated registration. Late events cannot reverse it.,Open,—,Unverified
+P33,9,Unknown receipt recovery,BR-13A/B I17 / 7 h,Drop a reply after receipt. Recover by lookup only. Requeue same reference only after confirmed absence.,Open,—,Unverified
+P34,9,Quarantine and authorised replay,BR-25A/B I18 / 6 h,After five failed deliveries isolate the event. Replay leaves a single effect.,Open,—,Unverified
+P35,8,"Health, redacted logs and recovery drill",BR-25A/B Added / 6 h,Crash after commit. Recover without duplicates or sensitive log markers.,Open,—,Unverified
+P36,9,Run core journeys and isolation tests,BR-15A/B Added / 10 h,Repeat the correction demo from a clean checkout. Include denied direct requests and keyboard checks at 200% zoom.,Open,—,Unverified
+P37,6,Held-out OCR and classification baseline,BR-07A/B I19 / 14 h,Keep test templates separate from tuning. Report OCR error and class metrics by slice.,Open,—,Unverified
+P38,6,Evidence-linked party suggestions,BR-07A/B I20 / 10 h,Show page and confidence. Disable unreliable slices. Only human confirmation changes data.,Open,—,Unverified
+P39,6,Visual quality and duplicate flags,BR-07A/B I21 / 9 h,Measure missed defects and false flags. Never delete suspected duplicate pages.,Open,—,Unverified
+P40,6,Worker loss and stale results,BR-07A/B I22 / 6 h,Manual review works during outage. Late results cannot overwrite edits.,Open,—,Unverified
+P41,4,Defect reminders and age queue,BR-22A/B I27 / 5 h,Duplicate events create one redacted reminder. Completed tasks leave the queue.,Open,—,Unverified
+P42,7,Grant a single revision and request confirmation,BR-22A/B I26 / 10 h,Sharing v2 keeps v3 private. Revoke access before next download.,Open,—,Unverified
+P43,7,Telugu navigation and language switch,BR-22A/B I25 / 7 h,At 200% zoom both languages fit. Original legal text is unchanged.,Open,—,Unverified
+P44,3,District civil suit demo profile,BR-05A/B I23 / 10 h,Configuration alone changes labels and checklist. Keep sources explicitly provisional.,Open,—,Unverified
+P45,3,Subsequent application intake,BR-17A/B I24 / 8 h,Require a verified parent and preserve its historical registration and fees.,Open,—,Unverified
+P46,4,Recipient delivery and evidence,BR-18A/B Added / 10 h,Two deliveries and one bounce leave one follow-up. No automatic service conclusion.,Open,—,Unverified
+P47,5,Partial refunds and reservations,BR-21A/B Added / 10 h,Two ₹400 requests against ₹500 cannot both reserve. Replayed settlement posts once.,Open,—,Unverified
+P48,5,Accountant view and component reports,BR-11A/B Added / 6 h,Reconcile totals without showing affidavit content.,Open,—,Unverified
+P49,5,Return causes and turnaround dashboard,BR-15A/B Added / 8 h,Median correction time uses linked attempts. Open returns remain separately counted.,Open,—,Unverified
+P50,5,Support tickets and restricted diagnostics,BR-25A/B Added / 5 h,Support sees job reference and redacted error only.,Open,—,Unverified
+P51,8,Kafka relay and replay comparison,BR-25A/B I15 / 10 h,Compare polling and broker under identical load. Crash after publish yields one effect.,Open,—,Unverified
+P52,8,Terraform staging and cost ceiling,BR-25A/B I28 / 14 h,Review cost before provisioning. Database stays private. Demonstrate safe teardown.,Open,—,Unverified
+P53,8,Trace HTTP and async dispatch,BR-12A/B I29 / 7 h,Follow one reference across dispatch without names or document text.,Open,—,Unverified
+P54,9,Load balancing and k6 benchmark,BR-25A/B I30 / 8 h,Compare one and two replicas. Lose one worker and reconcile every receipt.,Open,—,Unverified
+P55,8,Canary rollback exercise,BR-25A/B I31 / 8 h,A seeded regression restores previous digest without destructive schema rollback.,Open,—,Unverified
+P56,9,Point-in-time restore and purge drill,BR-25A/B I32 / 10 h,"Record recovery time and data loss. Reconcile grants, receipts and deletion records.",Open,—,Unverified
+P57,8,Kubernetes scaling lab,BR-25A/B I33 / 8 h,Record replica growth and drain with comparable workload. No production cluster required.,Open,—,Unverified
+P58,9,Paired usability pilot,BR-15A/B I34 / 12 h,"Record ten paired tasks, order, time, errors and critical misses separately.",Open,—,Unverified
+P59,9,Incident response exercise,BR-25A/B I35 / 7 h,Isolate a seeded exposure and verify recovery. No unresolved critical findings.,Open,—,Unverified
+P60,10,Release evidence and reproducible demo,BR-16A/B I36 / 8 h,"Link test results, diagrams and known limitations. Label all simulations.",Open,—,Unverified
+P61,6,Optional grounded rule retrieval,BR-07A/B I37 / 15 h,Require 36 of 40 supported answers and 20 of 20 abstentions or keep source search.,Open,—,Unverified
+P62,4,Restricted vendor assignment,BR-19A/B I38 / 7 h,Vendor sees only assigned instructions. Revocation blocks new access.,Open,—,Unverified
+P63,4,"Inventory, custody and receipts",BR-19A/B I38 / 10 h,Missing item stops pickup. Reconcile custody at closure. Delivery cannot register a case.,Open,—,Unverified
+P64,4,Attempt history and evidence review,BR-20A/B Added / 9 h,Preserve failed attempts and require human assessment of proof.,Open,—,Unverified
+P65,7,Department and portfolio grants,BR-03A/B Added / 12 h,A department cannot list another department’s restricted matters.,Open,—,Unverified
+P66,7,Separate guided demo intake,BR-05A/B Added / 12 h,No advocate powers inherited. Unverified eligibility pauses the flow.,Open,—,Unverified
+P67,3,Manual order and hearing log,BR-16A/B Added / 6 h,Only assigned users can record an order. Keep it distinct from a simulated registration.,Open,—,Unverified
+P68,8,"Gateway, caching and service extraction lab",BR-25A/B Added / 14 h,Benchmark isolation and latency before an extraction decision. Reject stale grants.,Open,—,Unverified
+I01,1,Interview filing teams,DISC T01 after ,Three advocates and two clerks describe correction handoffs,Open,—,Unverified
+I02,9,Review Telangana clauses,RULE T02 after I01,Each sample rule has clause date scope and reviewer,Open,—,Unverified
+I03,7,Prototype review queue,UX T03 after I01,Keyboard user reaches defect and returns to source,Open,—,Unverified
+I04,1,Bootstrap build and CI,DEV T04 after I01,A clean checkout runs checks and rejects a broken module boundary,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+I05,1,Enforce firm access,SEC T05 after I04,Reused connection exposes zero rows from the other firm,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+I06,2,Migrate core schema,DB T06 after I05,Empty and previous schema both migrate without orphaned references,Open,—,Unverified
+I07,2,Quarantine uploads,F02 T07 after I06,Interrupted upload resumes and oversized PDF is refused,Open,—,Unverified
+I08,3,Resolve intake profile,F01 T08 after I02 I06,New petition saves without CNR and ambiguous rules pause review,Open,—,Unverified
+I09,2,Assemble packet,F02 T09 after I07 I08,Replacement moves final page from 12 to 13,Open,—,Unverified
+I10,3,Run document checks,F03 T10 after I09,A blocker prevents approval and links to source page,Open,—,Unverified
+I11,3,Approve snapshot,F04 T11 after I10,Version change returns 412 and preserves prior digest,Open,—,Unverified
+I12,5,Quote and export,F05 T12 after I11,Mock INR total reconciles and export bears simulation label,Open,—,Unverified
+I13,3,Dispatch to simulator,F05 T13 after I12,Concurrent clicks produce one attempt,Open,—,Unverified
+I14,3,Return and correct,F06 T14 after I13,A linked revision can register without changing old receipt,Open,—,Unverified
+I15,8,Relay through Kafka,EVT T15 after I14,Crash after publish causes no duplicate effect,Open,—,Unverified
+I16,5,Reconcile fees and waivers,PAY T16 after I15,Repeated callback credits once and declined waiver permits new quote,Open,—,Unverified
+I17,9,Resolve unknown outcomes,REC T17 after I15,Lost response is recovered by lookup with one receipt,Open,—,Unverified
+I18,9,Replay isolated events,OPS T18 after I15,Poison event is quarantined after five attempts and audited on replay,Open,—,Unverified
+I19,6,Build OCR benchmark,A01 T19 after I10,Held-out templates have no overlap with tuning templates,Open,—,Unverified
+I20,6,Review party suggestions,A02 T20 after I19,Below-threshold slices disable prefill,Open,—,Unverified
+I21,6,Detect visual defects,A03 T21 after I19,Duplicate pages remain intact until human review,Open,—,Unverified
+I22,6,Simulate worker loss,AI T22 after I20 I21,Manual review completes and stale results cannot replace edits,Open,—,Unverified
+I23,3,Implement district profile,RULE T23 after I14,Civil suit labels and checklist change by configuration,Open,—,Unverified
+I24,3,Support follow-up filings,F01 T24 after I23,Parent reference is mandatory for subsequent filings,Open,—,Unverified
+I25,7,Localise UI,UX T25 after I03 I14,Telugu controls do not clip at 200 percent zoom,Open,—,Unverified
+I26,7,Scope client confirmations,CLIENT T26 after I05 I14,Only shared revision is visible and revocation denies access,Open,—,Unverified
+I27,4,Add correction reminders,OPS T27 after I14,Repeated event creates one reminder and no sensitive message text,Open,—,Unverified
+I28,8,Provision isolated staging,DEP T28 after I16 I17 I22,Reviewed plan exposes no database and teardown retains protected data,Open,—,Unverified
+I29,8,Trace dispatch,OBS T29 after I28,One trace spans HTTP and queue with no raw document content,Open,—,Unverified
+I30,9,Compare load balanced replicas,PERF T30 after I29,Run documented k6 mix and reconcile all receipts after task loss,Open,—,Unverified
+I31,8,Exercise canary rollback,DEP T31 after I29,Regression restores earlier digest without destructive migration,Open,—,Unverified
+I32,9,Restore and purge,DR T32 after I28,Measure RPO and RTO and confirm expired data remains absent,Open,—,Unverified
+I33,8,Run Kubernetes lab,SCALE T33 after I30,Replica growth and drain are recorded under repeatable load,Open,—,Unverified
+I34,9,Conduct usability pilot,UX T34 after I24 I25 I26 I27,Record ten paired results and all critical misses,Open,—,Unverified
+I35,9,Run incident exercise,SEC T35 after I31 I32,Isolation and recovery evidence reviewed with no critical issue open,Open,—,Unverified
+I36,10,Publish demo report,RELEASE T36 after I18 I33 I34 I35,Attach reproducible evidence and clearly identify all simulations,Open,—,Unverified
+I37,6,Evaluate optional rule retrieval,A04 T37 after I02 I22,36 of 40 supported and 20 of 20 abstentions or use source search,Open,—,Unverified
+I38,4,Coordinate physical tasks,P2 T38 after I36,Only assigned vendor sees task and delivery never changes legal status,Open,—,Unverified
+BR-01A,1,W01 · Firm onboarding Unique onboarding reference. Commit firm and owner membership together.,Firm owner · organisation.create,W01A · Two concurrent requests with one reference return the same tenant and one active owner.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-01B,1,W01 · Firm onboarding Recheck identity on replay and conceal conflicting claims.,Firm owner · organisation.create,W01B · A different user claiming an existing key gains no membership or private firm details.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-02A,1,W02 · Employee invitation Lock unexpired invitation and consume once. Unique firm and subject membership.,Firm admin · membership.invite,W02A · Redeem once as the intended user. A replay creates no second membership.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-02B,1,W02 · Employee invitation Verify intended account and current inviter authority. Grant no matters implicitly.,Firm admin · membership.invite,W02B · A clerk editing the role field to request admin rights receives no elevated grant.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-03A,2,W03 · Client onboarding Keep a tenant-scoped directory with separate filing snapshots.,Assigned clerk · client.create,W03A · Two same-name clients with distinct verified details can remain separate after review.,Open,—,Unverified
+BR-03B,2,W03 · Client onboarding Never merge on name alone. Expose possible matches only inside the firm.,Assigned clerk · client.create,"W03B · A possible match in another firm never appears in suggestions, counts or errors.",Open,—,Unverified
+BR-04A,2,W04 · Matter creation Composite firm and client keys. Enforce row security and matter grants on reads and writes.,Assigned clerk · matter.create,"W04A · A valid matter opens for its team, with no CNR required. Another clerk in the firm cannot read it.",Open,—,Unverified
+BR-04B,2,"W04 · Matter creation Reset tenant context on pooled connections. Scope search, counts, caches and errors.",Assigned clerk · matter.create,W04B · A foreign client ID creates neither a matter nor an assignment.,Open,—,Unverified
+BR-05A,3,W05 · New electronic filing Persist party snapshots and rule release. Require a single applicable interval for the IST filing date.,Filing clerk · filing.create,W05A · A new writ without CNR selects the release starting today when the prior interval ends today.,Open,—,Unverified
+BR-05B,3,W05 · New electronic filing Allow no CNR at intake. Route gaps and ambiguity to review. Keep jurisdiction a human decision.,Filing clerk · filing.create,W05B · Two applicable releases prevent approval and show the ambiguous profile to the reviewer.,Open,—,Unverified
+BR-06A,2,"W06 · Document upload Unique upload and part number. Quarantine bytes until hash, quota and scan checks pass.",Filing clerk · document.upload,W06A · Replaying finalisation after a dropped response returns one version with identical bytes.,Open,—,Unverified
+BR-06B,2,"W06 · Document upload Allow only scoped clean versions into previews, OCR and assembly. Security failure has no manual bypass.",Filing clerk · document.upload,"W06B · A pending or failed scan blocks preview, OCR and assembly, even if a user requests manual review.",Open,—,Unverified
+BR-07A,6,"W07 · AI document analysis Bind job to source version and model. Preserve confidence, page, reviewer and model release.",Assigned advocate · suggestion.review,W07A · Accepting a changed party name creates a revision with reviewer and page evidence. The signed source remains intact.,Open,—,Unverified
+BR-07B,6,W07 · AI document analysis Treat document text as data. Ignore stale jobs. Manual completion stays available without AI.,Assigned advocate · suggestion.review,W07B · An old job finishing after a manual edit cannot overwrite the field or reactivate approval.,Open,—,Unverified
+BR-08A,2,W08 · PDF assembly Unique item position within immutable bundle. Store inclusive page ranges and source hashes.,Filing clerk · bundle.create,"W08A · With index pages 1–2 and petition 3–10, replacing a two-page annexure with three moves the end from 12 to 13. Old end stays 12.",Open,—,Unverified
+BR-08B,2,W08 · PDF assembly Recompute index for at most five passes. Preserve original signatures separately from derivatives.,Filing clerk · bundle.create,W08B · An unstable fifth pass creates a manual finding and no ready packet.,Open,—,Unverified
+BR-09A,3,W09 · Filing validation Bind findings to revision and release. A blocker needs a passing recheck.,Filing clerk · bundle.check,W09A · A fixed index passes recheck and the old finding remains linked to its page and rule.,Open,—,Unverified
+BR-09B,3,W09 · Filing validation Require reasons for manual decisions. A warning acknowledgement cannot resolve a blocker.,Filing clerk · bundle.check,W09B · Acknowledging a blocker or applying a clean result from another revision never enables approval.,Open,—,Unverified
+BR-10A,3,"W10 · Advocate approval Lock current revision and compare If-Match. Store actor, time and digest over canonical manifest.",Assigned advocate · bundle.approve,"W10A · Approval binds ordered hashes, page ranges, material fields, rule release, actor and time. Export creates no receipt.",Open,—,Unverified
+BR-10B,3,W10 · Advocate approval Deny clerk approval. Stale version returns 412. Export is a separate labelled action without a receipt.,Assigned advocate · bundle.approve,W10B · An old tab approving after an annexure replacement gets 412. A clerk calling directly is denied.,Open,—,Unverified
+BR-11A,5,"W11 · Mock fees and reconciliation Use bigint paise, unique provider event and transaction references. Verify amount, sender and currency.",Advocate or delegate · payment.initiate,"W11A · Two callbacks for one ₹500 payment post one 50,000-paise credit. A confirmed waiver permits dispatch.",Open,—,Unverified
+BR-11B,5,"W11 · Mock fees and reconciliation Lock balance. Allow zero due, confirmed payment or approved waiver. Unknown requires lookup.",Advocate or delegate · payment.initiate,W11B · An unmatched amount remains unresolved. A declined waiver with a positive balance keeps dispatch disabled.,Open,—,Unverified
+BR-12A,3,W12 · Submission Unique key per firm and operation plus request digest. Unique attempt per approval. Write timeline and outbox atomically.,Assigned advocate · filing.submit,"W12A · Parallel identical requests return the same attempt, timeline event and outbox entry. A separate key cannot reuse the approval.",Open,—,Unverified
+BR-12B,3,"W12 · Submission Authorise first. Return exact replay before new-state guards. Lock matter, bundle, approval and payment in order. No remote calls under lock.",Assigned advocate · filing.submit,W12B · Changed payload under a used key conflicts. An expired rule release or newly unpaid balance blocks a fresh dispatch.,Open,—,Unverified
+BR-13A,3,W13 · Registry acknowledgement Unique external reference and receipt with matching manifest. Keep simulator storage independent.,Dispatcher · simulator.receive,W13A · Drop the reply after simulator receipt. Lookup recovers that receipt with one remote submission.,Open,—,Unverified
+BR-13B,3,W13 · Registry acknowledgement UNKNOWN allows lookup only. Requeue the same reference after recorded definitive absence.,Dispatcher · simulator.receive,"W13B · If both send and lookup time out, show Unknown. A second click cannot create a replacement attempt.",Open,—,Unverified
+BR-14A,3,W14 · Registry scrutiny Use conditional terminal update and one draft per returned attempt. Require a defect on return.,Simulator reviewer · simulator.decide,W14A · Returning two findings saves them against the original revision and creates exactly one linked correction draft.,Open,—,Unverified
+BR-14B,3,W14 · Registry scrutiny Reject empty returns and edits to submitted bytes. Reviewer sees submitted snapshot only.,Simulator reviewer · simulator.decide,W14B · A blank return is rejected. A reviewer cannot modify the manifest or view newer private drafts.,Open,—,Unverified
+BR-15A,3,W15 · Correction and re-presentation Link new revision to predecessor. Preserve old receipt and unchanged version references.,Assigned clerk · filing.revise,W15A · A corrected submission references its predecessor and new manifest. The original attempt remains Returned.,Open,—,Unverified
+BR-15B,3,"W15 · Correction and re-presentation Resolve every blocker, recheck profile and balance, require fresh approval and new attempt key.",Assigned clerk · filing.revise,W15B · One unresolved blocker prevents approval. Replaying a return never forks another draft.,Open,—,Unverified
+BR-16A,3,W16 · Registration and tracking Unique registration per eligible attempt and unique simulator number. Keep event sequence.,Simulator registrar · registration.record,W16A · Two identical decisions create one registration linked to one receipt. Timeline says simulated registration.,Open,—,Unverified
+BR-16B,3,W16 · Registration and tracking Only verified simulator events can register. Quarantine conflicting late decisions.,Simulator registrar · registration.record,W16B · A returned attempt cannot register. A delayed callback cannot downgrade a registered attempt or imply judicial admission.,Open,—,Unverified
+BR-17A,3,W17 · Subsequent filing Tenant-scoped parent case reference required. Distinct child filing and fees.,Assigned advocate · filing.followup,W17A · Two applications can reference one parent without overwriting its registration or earlier fee records.,Open,—,Unverified
+BR-17B,3,"W17 · Subsequent filing Recheck court, category and assignment. Never overwrite parent registration.",Assigned advocate · filing.followup,W17B · A parent from another firm is denied without disclosing its parties. Missing reference prevents a follow-up draft.,Open,—,Unverified
+BR-18A,4,"W18 · Electronic service Store recipient, version, method and each outcome separately.",Assigned advocate · service.authorise,"W18A · With three recipients, two receipts and one bounce produce two evidence records and one follow-up task.",Open,—,Unverified
+BR-18B,4,W18 · Electronic service A bounce creates follow-up for that recipient. Delivery alone cannot certify legal service.,Assigned advocate · service.authorise,W18B · A revoked recipient cannot retrieve a new copy. No delivery event independently marks legal service complete.,Open,—,Unverified
+BR-19A,4,"W19 · Physical filing Append transfers with item count, custodian, time and proof reference.",Assigned runner · custody.update,"W19A · Each handoff records actor, time and item count. The supervisor can close after receipt review and return of remaining items.",Open,—,Unverified
+BR-19B,4,W19 · Physical filing Stop incomplete pickup. Only assigned personnel see necessary instructions.,Assigned runner · custody.update,W19B · An unassigned runner cannot open the task. A custody receipt does not change registration or service status.,Open,—,Unverified
+BR-20A,4,W20 · Service of process Append attempts separately. Link closure to independent evidence review.,Assigned service agent · service.attempt,W20A · Two unsuccessful attempts and a later reported delivery appear in order with three outcomes and separate evidence.,Open,—,Unverified
+BR-20B,4,W20 · Service of process Never infer valid service from an operational status or automatically change method.,Assigned service agent · service.attempt,W20B · Missing supporting evidence prevents closure. Agent cannot certify legal sufficiency or read unrelated client notes.,Open,—,Unverified
+BR-21A,5,W21 · Refund management Lock eligible component. Deduct settled and pending reservations. Deduplicate settlement.,Finance reviewer · refund.approve,"W21A · Against ₹1,000 with ₹300 settled and ₹200 reserved, at most ₹500 more can be reserved. Duplicate settlement credits once.",Open,—,Unverified
+BR-21B,5,W21 · Refund management Require independent approval. Keep unknown amounts reserved until reconciled.,Finance reviewer · refund.approve,W21B · Two concurrent ₹400 requests against ₹500 available cannot both reserve. A filing return alone initiates no refund.,Open,—,Unverified
+BR-22A,7,"W22 · Client communication Bind exact version to recipient, expiry and revocation. Check downloads through proxy.",Assigned advocate · share.issue,W22A · Sharing v2 leaves v3 private. A client response creates a review item without editing the approved packet.,Open,—,Unverified
+BR-22B,7,W22 · Client communication Do not inherit access to later revisions. Record purpose and confirmation. No private text in reminders.,Assigned advocate · share.issue,"W22B · Revoking the grant denies the next download. A notification contains no attachment, private notes or case narrative.",Open,—,Unverified
+BR-23A,1,W23 · Employee offboarding Invalidate firm grants and invitations. Preserve actor history and unrelated memberships.,Firm admin · membership.revoke,W23A · A removed clerk loses API and document access on the next request. Historical authorship remains intact.,Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-23B,1,W23 · Employee offboarding Separate reassignment failure from revocation. Escalate orphan work. Protect last admin succession.,Firm admin · membership.revoke,"W23B · No replacement leaves tasks in a restricted queue, never restores the former employee. Other firm access remains independent.",Partial,FirmController.java + Team.java + Workspace.tsx,"FirmTest / TeamTest / browser journey, see Day 1 gaps"
+BR-24A,3,W24 · Court rule update Exclude overlapping published ranges for the same scope. Store sources and independent approval.,Independent reviewer · profile.publish,W24A · At a release boundary only the new profile resolves. Previously approved unsent work needs reevaluation. Queued snapshot is unchanged.,Open,—,Unverified
+BR-24B,3,W24 · Court rule update Compare release at approval and dispatch. Flag queued work without changing frozen payload.,Independent reviewer · profile.publish,W24B · Author cannot self-publish. Overlapping publication is rejected. A gap at intake causes review instead of silent fallback.,Open,—,Unverified
+BR-25A,9,W25 · System failure and recovery Unique consumer and event ID in same commit as effect. Isolate poison events after five failures.,Operations engineer · incident.recover,"W25A · Crash after publish, then replay the same event. Consumer records one business effect. Verify counts and document recovery time and data loss.",Open,—,Unverified
+BR-25B,9,W25 · System failure and recovery Authorise and audit replay. After restore reapply purge and revocation markers before opening access.,Operations engineer · incident.recover,W25B · Five failures isolate the bad event while unrelated work progresses. No blind resubmission or sensitive document content in logs.,Open,—,Unverified
+F01,3,Intake,PRD §03,"Resolve state, court, bench, proceeding, filing type and date to one published demo profile. Accept new matters without CNR. Require a parent reference for subsequent filings. Preserve party display names and enrolment details.",Open,—,Unverified
+F02,2,Assembly,PRD §03,"Resume interrupted PDFs without duplicating pages. Show file class, scan status, page ranges and upload progress. Reject over 25 MB per file or 100 MB total. Preserve original bytes and signatures.",Open,—,Unverified
+F03,3,Review,PRD §03,Aggregate findings by severity and page. A blocker needs a successful recheck. A manual item needs a named reviewer and reason. An acknowledged warning remains in history.,Open,—,Unverified
+F04,3,Approval,PRD §03,"Require a current advocate grant, current review and exact manifest. A changed index, document, material field or applicable rule invalidates approval. Preserve earlier attempts.",Open,—,Unverified
+F05,5,Dispatch,PRD §03,"Quote mock fees in integer paise. Require confirmed mock payment, approved waiver or zero due before queueing. Permit a labelled preparation export independently of dispatch.",Open,—,Unverified
+F06,3,Return,PRD §03,"Track reason, owner, location and resolution per defect. Carry forward unchanged documents by reference. Require reapproval of corrections and link the replacement attempt to its predecessor.",Open,—,Unverified
+createMatter,2,createMatter,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+listMatters,2,listMatters,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+requestUpload,2,requestUpload,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+finishUpload,2,finishUpload,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+readJob,2,readJob,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+createBundle,2,createBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+readBundle,2,readBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+checkBundle,3,checkBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+resolveFinding,3,resolveFinding,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+approveBundle,3,approveBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+exportBundle,3,exportBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+quote,5,quote,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+choosePayment,5,choosePayment,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+submitFiling,3,submitFiling,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+timeline,3,timeline,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+revise,3,revise,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+receive,3,receive,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+lookupReference,3,lookupReference,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+decide,3,decide,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+settle,5,settle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+L1,9,Rule 3.4,Practitioner review,Keep 25 MB per file and 100 MB total as demo intake quotas only. Verify units and portal behaviour. Test a 22 MB input and hold or split its export.,Open,—,Unverified
+L1,9,"Rules 6.2–6.3, 8.1, 8.6–7",Practitioner review,Check text layer and bookmark targets separately. Flag uncertain DPI. Test 45 and 46 character filenames. Keep simulation marking outside clean originals.,Open,—,Unverified
+L2,9,June 2026 amendments I and II,Practitioner review,"Review source type and exceptions. Inconclusive PDF style detection must produce review, never an invented pass.",Open,—,Unverified
+L1 + L2,9,Rule 7 and amended 8.23,Practitioner review,Keep signed originals immutable. Require practitioner review for handwritten evidence. Internal approval cannot authenticate a legal signature.,Open,—,Unverified
+L3,9,Writ Rule 5(a),Practitioner review,Advocate reviews a source-linked checklist. Never infer truth or maintainability.,Open,—,Unverified
+L4,9,Writ Rule 6(b) notice,Practitioner review,Review each recipient separately. An email open never triggers automatic fee relief.,Open,—,Unverified
+L1,9,"Rules 9, 10.1, 14, 18.3",Practitioner review,"Verify current fee schedule, calendar, scope and trigger for the published seven-working-day original rule. Do not calculate legal deadlines. Queue time is internal only.",Open,—,Unverified
+R03,9,Unknown receipt,W13,Lock dispatch and look up by reference. Escalate after ten minutes,Open,—,Unverified
+R05,9,Wrong court assumptions,W24,Suspend automated eligibility and use reviewed simulation fixtures only,Open,—,Unverified
+R01,9,Cross-firm disclosure,W04,"Block release, revoke affected grants, inspect scope and repeat two-tenant tests",Open,—,Unverified
+R02,9,Stale approval,W10,Reject and reopen review. Preserve old digest and audit the conflict,Open,—,Unverified
+R04,9,Duplicate financial effect,W11,"Hold settlement, compare event IDs and reconcile component ledger",Open,—,Unverified
+R07,9,Unsafe upload,W06,Isolate object and prevent every downstream reader until clean,Open,—,Unverified
+R06,9,PDF corruption or lost signatures,W08,"Keep source bytes, block export and inspect manually",Open,—,Unverified
+R08,9,AI overconfidence,W07,Disable affected suggestions and continue manual review,Open,—,Unverified
+R10,9,Former employee access,W23,"Invalidate sessions, close grants and rerun access tests",Open,—,Unverified
+R11,9,Scope creep or exam interruption,W15,Reforecast using logged hours. Defer later features before safety checks,Open,—,Unverified
+R12,9,Operational receipt mistaken for valid service,W18,Separate evidence and assessment. Suppress misleading UI status,Open,—,Unverified
+R14,9,Partial worker failure,W25,"Inspect leases, throttle intake, isolate failed jobs and verify effects",Open,—,Unverified
+R09,9,Deleted data restored,W25,Keep recovery isolated and rerun purge across derived stores,Open,—,Unverified
+R13,9,Unexpected cloud expense,W25,Keep local. Stop optional staging workloads and preserve protected data,Open,—,Unverified
