@@ -2,7 +2,13 @@
 
 A local simulation for Indian law firms to practise preparing and correcting court filings. The first workflow under development is a Telangana civil writ. The long-term goal is to trace a returned packet back to its reviewed documents, assigned corrections and replacement receipt.
 
-**Current milestone · Days 1–2 · PostgreSQL and case workspaces.** Sign in through local Keycloak, invite a user and revoke access. Check the connection, create a fictional firm, view the directory, change a name, archive a workspace or restore it. No live court integrations or filings exist.
+**Current milestone · Days 2–3.** Prepare an indexed PDF for a fictional Telangana High Court civil writ, record advocate review and practise a return or registration with a separate simulator account. No live court submission, signature, fee determination or payment. Use synthetic data only.
+
+[Workflow and local setup](learning/Day-3.md) · [Complete changed code and line guide](learning/Day-3-source.md) · [Acceptance register](learning/trace.csv)
+
+### Before trying document uploads
+
+Install ClamAV and update its definitions. Set DOCKET_SCANNER to the absolute path of clamscan before starting Spring. Unavailability leaves document bytes quarantined. A separate development option uses a private S3-compatible bucket for finished originals. The default stores bytes in PostgreSQL. The simulator queue stays disabled unless explicitly configured. See the workflow guide for storage and reviewer setup.
 
 ## Run locally
 

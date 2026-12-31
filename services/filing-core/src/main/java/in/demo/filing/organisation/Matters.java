@@ -37,7 +37,7 @@ class Matters {
             throw new NoSuchElementException("Workspace unavailable");
     }
 
-    private Access access(String code, Principal actor) {
+    Access access(String code, Principal actor) {
         Firm firm = firms.get(code);
         eligible(firm, actor.getName());
         return new Access(firm, scope.bind(code), actor.getName());
@@ -119,7 +119,7 @@ class Matters {
         return Map.of("items", rows.subList(0, 50), "nextCursor", rows.get(49).get("id"));
     }
 
-    private Map<String, Object> detail(Access a, UUID id) {
+    Map<String, Object> detail(Access a, UUID id) {
         return db.queryForList("""
             select m.id,title,status,version,lead,author,client_name,client_id,profile_id,filing_type,
             parent_ref,parties::text as parties from matter m join assignment g
