@@ -1,0 +1,40 @@
+name: PostgreSQL and web checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: docket
+          POSTGRES_PASSWORD: disposable-ci-owner
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Create restricted runtime login and run Java tests
+        working-directory: services/filing-core
+        env:
+          PGPASSWORD: disposable-ci-owner
+          DOCKET_MIGRATOR: postgres
+          DOCKET_MIGRATOR_PASSWORD: disposable-ci-owner
+          DOCKET_PASSWORD: disposable-ci-app
+        run: |
+          psql -h 127.0.0.1 -U postgres -d docket -v ON_ERROR_STOP=1 -c "CREATE ROLE docket_app LOGIN PASSWORD 'disposable-ci-app'"
+          ./mvnw -B test
+      - name: Type check and build
+        working-directory: apps/web
+        run: npm ci && npm run build

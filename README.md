@@ -2,21 +2,35 @@
 
 A local simulation for Indian law firms to practise preparing and correcting court filings. The first workflow under development is a Telangana civil writ. The long-term goal is to trace a returned packet back to its reviewed documents, assigned corrections and replacement receipt.
 
-**Current milestone · Phase 1, Session 3.** Sign in through local Keycloak, invite a user and revoke access. Check the connection, create a fictional firm, view the directory, change a name, archive a workspace or restore it. No live court integrations or filings exist.
+**Current milestone · Days 1–2 · PostgreSQL and case workspaces.** Sign in through local Keycloak, invite a user and revoke access. Check the connection, create a fictional firm, view the directory, change a name, archive a workspace or restore it. No live court integrations or filings exist.
 
 ## Run locally
 
-Install JDK 21, Node.js 24 and a fresh Keycloak 26.4.7 distribution for this isolated exercise. From the repository root start three PowerShell terminals. In the first, replace the example Keycloak path with your own. The development realm resets when this process stops.
+Install PostgreSQL 16 locally. In psql as a local administrator, create separate logins and a fresh development database once. Use interactive password prompts and local-only credentials. Repeat with a separate docket_test database owned by docket_migrator for tests.
+
+    CREATE ROLE docket_migrator LOGIN;
+    CREATE ROLE docket_app LOGIN;
+    \password docket_migrator
+    \password docket_app
+    CREATE DATABASE docket OWNER docket_migrator;
+    CREATE DATABASE docket_test OWNER docket_migrator;
+
+Install JDK 21, Node.js 24 and a fresh Keycloak 26.4.7 distribution for this isolated exercise. From the repository root start three PowerShell terminals. In the first, replace the example Keycloak path with your own. Keep this Keycloak data directory so user subjects survive restarts.
 
     $kc = "C:\tools\keycloak-26.4.7"
     New-Item -ItemType Directory -Force "$kc\data\import"
     Copy-Item infra\docket-realm.json "$kc\data\import\"
-    & "$kc\bin\kc.bat" start-dev --db=dev-mem --http-host=127.0.0.1 --http-port=8180 --import-realm
+    & "$kc\bin\kc.bat" start-dev --db=dev-file --http-host=127.0.0.1 --http-port=8180 --import-realm
 
 Wait for port 8180 before starting the API in terminal two. Start the web commands in terminal three.
 
     Set-Location services/filing-core
+    $env:DOCKET_MIGRATOR = "docket_migrator"
+    $env:DOCKET_MIGRATOR_PASSWORD = (Get-Credential -UserName docket_migrator -Message "Migration login").GetNetworkCredential().Password
+    $env:DOCKET_PASSWORD = (Get-Credential -UserName docket_app -Message "Runtime login").GetNetworkCredential().Password
+    $env:DOCKET_URL = "jdbc:postgresql://127.0.0.1:5432/docket_test"
     .\mvnw.cmd test
+    $env:DOCKET_URL = "jdbc:postgresql://127.0.0.1:5432/docket"
     .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=keycloak"
 
     Set-Location apps/web
@@ -26,11 +40,34 @@ Wait for port 8180 before starting the API in terminal two. Start the web comman
 
 On macOS/Linux use cd, ./mvnw and npm. Visit http://127.0.0.1:5173, choose Sign in or register, register a fictional account and create hyd-demo with the name Example Chambers. Use Edit to rename, archive or restore. Click Refresh directory after a conflict. See [environment setup](docs/Setup.md) and [annotated lesson](docs/Session-2.html) (open the HTML locally).
 
-Use separate browser profiles for owner and recipient. Copy the recipient ID into the owner’s Team access form. Send the firm code and invitation ID manually to the recipient. Accept in the second profile, then refresh the owner’s team view. Revoke and refresh the recipient directory. End app session clears the Spring session only. Close the isolated browser profile to clear Keycloak SSO. Restart both servers together to reset. Never expose this HTTP demo publicly. Without the keycloak profile protected routes stay closed.
+Use separate browser profiles for owner and recipient. Copy the recipient ID into the owner’s Team access form. Send the firm code and invitation ID manually to the recipient. Accept in the second profile, then refresh the owner’s team view. Revoke and refresh the recipient directory. End app session clears the Spring session only. Close the isolated browser profile to clear Keycloak SSO. Restarting the API preserves PostgreSQL data. Keep the same identity realm. Never expose this HTTP demo publicly. Without the keycloak profile protected routes stay closed.
 
 See [ten-day tracker](learning/README.md), [Session 3 lesson](learning/Session-3.md) and [annotated source](learning/Source.md). Earlier lessons describe their original unauthenticated snapshots.
 
+## Cases
+
+Enter an active firm code under Team access. Load cases, add a fictional client, choose the correct ID, enter a title and party and create the case. Assign an active clerk or advocate by subject. Only assigned users can read the case. The lead can close, reopen or transfer it. An owner can recover an orphan via the API. Switching codes discards the case panel.
+
+[Day 2 lesson and verification](learning/Day-2.md) · [Complete source and line guide](learning/Day-2-source.md)
+
 ## API
+
+All client and matter requests need X-Firm with the workspace code and the existing session. Send X-CSRF-TOKEN on writes.
+
+| Request | Body or response |
+| --- | --- |
+| GET /v1/clients | Firm directory for eligible staff |
+| POST /v1/clients | {"name":"Example"} |
+| PUT /v1/clients/{id} | {"name":"Updated","version":1} |
+| POST /v1/matters | {"clientId":"UUID","title":"Demo","profileId":"telangana-writ-demo","filingType":"NEW","parties":[{"name":"Example"}]} |
+| GET /v1/matters | Assigned items and optional nextCursor. Pass cursor on next read |
+| GET /v1/matters/{id} | Detail including snapshot and parties encoded as a JSON string |
+| PUT /v1/matters/{id} | {"status":"CLOSED","version":1} or OPEN with latest version |
+| POST /v1/matters/{id}/assignments | {"user":"subject","lead":false} or true for transfer |
+| GET /v1/matters/unassigned | Owner-only IDs for lead recovery |
+
+SUBSEQUENT intake requires parentRef. Profile IDs are stored as supplied. Court rules are not validated here. A transfer retains the old lead as an assigned reader until offboarding.
+
 
 | Request | Result |
 | --- | --- |
@@ -46,7 +83,7 @@ See [ten-day tracker](learning/README.md), [Session 3 lesson](learning/Session-3
 | GET /v1/organisations/hyd-demo | 200 or 404 |
 | PUT /v1/organisations/hyd-demo | 200 with incremented version, 409 on stale update |
 
-Create with `{"code":"hyd-demo","name":"Example Chambers"}`. Edit with `{"name":"Example Chambers","archived":true,"version":1}`. Send false with the next version to restore. Invalid input returns 400. Duplicate codes return 409, even on a repeated POST. A lost response should be checked by reading the code. Onboarding replay by request key and a separate membership table are future work.
+Create with `{"code":"hyd-demo","name":"Example Chambers"}`. Edit with `{"name":"Example Chambers","archived":true,"version":1}`. Send false with the next version to restore. Invalid input returns 400. Send an optional UUID Idempotency-Key header to repeat a create with the same owner, workspace code and cleaned name. A valid replay returns the current firm. A conflicting payload or unkeyed duplicate returns 409.
 
 ## Nine development phases after discovery
 
