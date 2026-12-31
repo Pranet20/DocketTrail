@@ -1,0 +1,64 @@
+import os
+import secrets
+
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+
+    def signup():
+        a = b.new_page(viewport={"width": 390, "height": 850})
+        a.set_default_timeout(15000)
+        a.goto("http://127.0.0.1:5173/")
+        a.get_by_text("Sign in or register").click()
+        a.get_by_text("Register", exact=True).click()
+        n = "user" + secrets.token_hex(5)
+        pw = secrets.token_urlsafe(20)
+        for key, value in [
+            ("firstName", "Test"),
+            ("lastName", "Example"),
+            ("email", n + "@example.org"),
+            ("username", n),
+            ("password", pw),
+            ("password-confirm", pw),
+        ]:
+            a.locator('[name="' + key + '"]').fill(value)
+        a.locator("input[type=submit],button[type=submit]").first.click()
+        a.get_by_text("Your user ID", exact=False).wait_for()
+        assert a.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        print("OIDC OK")
+        return a
+
+    a = signup()
+    c = signup()
+    uid = c.get_by_text("Your user ID").inner_text().split()[-1]
+    firm = "demo" + secrets.token_hex(3)
+    a.get_by_label("Workspace code").fill(firm)
+    a.get_by_label("Firm name").fill("Sample Chambers")
+    a.get_by_text("Create firm").click()
+    a.get_by_text("Saved.").wait_for()
+    for page in [a, c]:
+        page.get_by_label("Firm code").fill(firm)
+    a.get_by_label("Recipient user ID").fill(uid)
+    a.get_by_text("Invite", exact=True).click()
+    invite = a.locator("article").inner_text().split("Invitation ID ")[1].split()[0]
+    assert "Sample Chambers" not in c.locator("body").inner_text()
+    c.get_by_label("Invitation ID").fill(invite)
+    c.get_by_text("Accept invitation").click()
+    c.get_by_text("Sample Chambers", exact=False).wait_for()
+    assert c.get_by_text("Edit", exact=True).count() == 0
+    assert (
+        c.request.post("http://127.0.0.1:5173/v1/organisations", data={}).status == 403
+    )
+    a.get_by_text("View team").click()
+    a.get_by_text("Active", exact=True).wait_for()
+    a.get_by_text("Revoke").click()
+    a.locator("article").wait_for(state="detached")
+    assert c.request.get("http://127.0.0.1:5173/v1/organisations/" + firm).status == 404
+    c.reload()
+    c.get_by_text("Directory refreshed.").wait_for()
+    assert "Sample Chambers" not in c.locator("body").inner_text()
+    c.get_by_text("End app session").click()
+    c.get_by_text("Sign in or register").wait_for()
+    assert c.request.get("http://127.0.0.1:5173/v1/me").status == 401
+    print("PASS create invite accept revoke logout")
