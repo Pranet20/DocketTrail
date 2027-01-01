@@ -89,6 +89,12 @@ class Matters {
             text(party.path("name").asText(), 120);
         }
         String parent = "NEW".equals(input.filingType()) ? null : text(input.parentRef(), 100);
+        if (parent != null && !Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from packet p join assignment g using(firm_id,matter_id)
+            join matter m on m.firm_id=p.firm_id and m.id=p.matter_id where p.firm_id=? and g.subject=?
+            and m.client_id=? and m.profile_id=? and p.stage='REGISTERED' and p.registration=?)
+            """,Boolean.class,a.tenant(),a.user(),input.clientId(),input.profileId(),parent)))
+            throw new IllegalArgumentException("Use an assigned registered parent for this client and profile");
         UUID id = UUID.randomUUID();
         if (db.update("""
             insert into matter(firm_id,id,client_id,client_name,title,profile_id,filing_type,parent_ref,parties,author,lead)
@@ -140,6 +146,11 @@ class Matters {
         if (!a.user().equals(old.get("lead"))) throw new NoSuchElementException("Lead required");
         if (!("OPEN".equals(input.status()) || "CLOSED".equals(input.status())))
             throw new IllegalArgumentException("Unknown status");
+        if ("CLOSED".equals(input.status()) && Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from dispatch d where d.firm_id=? and d.matter_id=? and
+                (select action from dispatch_event where firm_id=d.firm_id and job=d.id order by revision desc limit 1)
+                not in ('REVOKE','ACK','REVIEWED','CLOSE'))
+            """,Boolean.class,a.tenant(),id))) throw new IllegalStateException("Resolve outstanding dispatches first");
         if (db.update("update matter set status=?,version=version+1 where firm_id=? and id=? and version=? and status<>?",
                 input.status(), a.tenant(), id, input.version(), input.status()) != 1)
             throw new IllegalStateException("Unchanged or stale matter");

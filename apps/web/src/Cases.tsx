@@ -49,12 +49,18 @@ export function Cases({ code, csrf, id }: { code: string; csrf: string; id: stri
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         void sync("matters", { clientId: data.get("client"), title: data.get("title"),
-          profileId: "telangana-writ-demo", filingType: "NEW", parties: [{ name: data.get("party") }] });
+          profileId: data.get("profile"), filingType: String(data.get("parent")).trim() ? "SUBSEQUENT" : "NEW",
+          parentRef: data.get("parent"), parties: [{ name: data.get("party") }] });
       }}>
         <label>Client <select name="client">{clients.map(c =>
           <option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}</select></label>
         <label>Case title<input required name="title" maxLength={160} /></label>
         <label>Party name<input required name="party" maxLength={120} /></label>
+        <label>Exercise profile<select name="profile">
+          <option value="telangana-writ-demo">Telangana civil writ</option>
+          <option value="district-civil-demo">District civil suit · provisional</option>
+        </select></label>
+        <label>Parent simulation registration · leave blank for new matters<input name="parent" /></label>
         <button>Create case</button>
       </form>}
       {cases.map(m => <article key={m.id}>

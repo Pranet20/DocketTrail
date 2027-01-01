@@ -2,7 +2,11 @@
 
 A local simulation for Indian law firms to practise preparing and correcting court filings. The first workflow under development is a Telangana civil writ. The long-term goal is to trace a returned packet back to its reviewed documents, assigned corrections and replacement receipt.
 
-**Current milestone · Days 2–3.** Prepare an indexed PDF for a fictional Telangana High Court civil writ, record advocate review and practise a return or registration with a separate simulator account. No live court submission, signature, fee determination or payment. Use synthetic data only.
+**Day 4 · In-app dispatch simulation.** Deliver a fixed revision, track acknowledgements, register runners, reconcile inventory and independently review process attempts. Use fictional accounts. No real courier, email or court service is performed.
+
+[Walkthrough and limitations](learning/Day-4.md) · [Complete code and line notes](learning/Day-4-source.md)
+
+**Days 2–3.** Prepare an indexed PDF for a fictional Telangana High Court civil writ, record advocate review and practise a return or registration with a separate simulator account. No live court submission, signature, fee determination or payment. Use synthetic data only.
 
 [Workflow and local setup](learning/Day-3.md) · [Complete changed code and line guide](learning/Day-3-source.md) · [Acceptance register](learning/trace.csv)
 

@@ -1,3 +1,4 @@
+import { Dispatch } from "./Dispatch";
 import { Registry } from "./Registry";
 import { Cases } from "./Cases";
 import { useEffect, useState } from "react";
@@ -69,6 +70,7 @@ export function Workspace() {
       </article>)}
     </fieldset>
     <p role="status">{message === "Checking session…" ? "" : message}</p>
+    {code && <Dispatch key={"inbox"+code} code={code} csrf={me.csrf} />}
     {code && <Cases key={code} code={code} {...me} />}
   </section>;
 }

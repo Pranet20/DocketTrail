@@ -18,7 +18,7 @@ class Filing {
     record Start(UUID id, String name, String kind, int size, String digest) {}
     record Build(List<UUID> order, String resolution) {}
     record Decision(String action, String note, int page) {}
-    record Context(UUID firm, UUID matter, String actor, long version, Team.Role role) {}
+    record Context(UUID firm, UUID matter, String actor, long version, Team.Role role, Rules rules, String profile) {}
     static final String RELEASE = "TG-HC-WRIT-DEMO-2026-06-v1";
     private final Matters cases;
     private final JdbcTemplate db;
@@ -40,14 +40,94 @@ class Filing {
         this.rehearsal = rehearsal;
     }
 
+    record Proposal(String profile, String source, boolean extra) {}
+    record Entry(String kind, java.time.LocalDate date, String reference) {}
+    record Rules(String release, String title, List<String> checklist) {}
+
+    private Rules rules(UUID firm, String profile, String type) {
+        boolean district = profile.equals("district-civil-demo");
+        if (!district && !profile.equals("telangana-writ-demo")) throw new IllegalStateException("Unknown profile");
+        String title = district ? "District civil suit" : "Telangana High Court - Civil writ";
+        String release = district ? "DISTRICT-DEMO-v1" : RELEASE;
+        var checklist = new ArrayList<>(List.of("PETITION","ANNEXURE"));
+        if (!district) checklist.add("AFFIDAVIT");
+        var active = db.queryForList("""
+            select id,extra from rule_revision where firm_id=? and profile=? and published is not null and retired is null
+            """,firm,profile);
+        if (!active.isEmpty()) {
+            release += "-" + active.get(0).get("id");
+            if ((boolean) active.get(0).get("extra")) checklist.add("VAKALATNAMA");
+        }
+        if ("SUBSEQUENT".equals(type)) {
+            title += " follow-up";
+            release += "-FOLLOWUP";
+        }
+        return new Rules(release,title,checklist);
+    }
+
+    @PostMapping("/rules")
+    Map<String,UUID> propose(@RequestHeader("X-Firm") String code, @PathVariable UUID matter, Principal actor,
+                             @RequestBody Proposal input) {
+        var a = cases.access(code,actor);
+        var detail = cases.detail(a,matter);
+        if (team.role(a.firm(),a.user()) != Team.Role.OWNER || !detail.get("profile_id").equals(input.profile()))
+            throw new NoSuchElementException("Assigned owner required");
+        UUID id = UUID.randomUUID();
+        if (db.update("""
+            insert into rule_revision(firm_id,id,profile,author,source,extra) values (?,?,?,?,?,?) on conflict do nothing
+            """,a.tenant(),id,input.profile(),a.user(),note(input.source()),input.extra())!=1)
+            throw new IllegalStateException("Resolve pending proposal first");
+        scope.log(a.tenant(),a.user(),"PROPOSE",id);
+        return Map.of("id",id);
+    }
+
+    @PostMapping("/rules/{id}/{action:publish|reject}")
+    Map<String,String> publish(@RequestHeader("X-Firm") String code, @PathVariable UUID matter, Principal actor,
+                               @PathVariable UUID id, @PathVariable String action) {
+        var a = cases.access(code,actor);
+        var profile = cases.detail(a,matter).get("profile_id");
+        if (team.role(a.firm(),a.user()) != Team.Role.ADVOCATE) throw new NoSuchElementException("Advocate required");
+        one("select id from rule_revision where firm_id=? and id=? and profile=? and author<>? and published is null",
+            a.tenant(),id,profile,a.user());
+        boolean live = action.equals("publish");
+        if (live) {
+            if (Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select from packet p join matter m on p.matter_id=m.id and p.firm_id=m.firm_id
+                where m.firm_id=? and m.profile_id=? and p.stage='QUEUED')
+                """,Boolean.class,a.tenant(),profile))) throw new IllegalStateException("Resolve queued packets first");
+            db.update("update rule_revision set retired=now() where firm_id=? and profile=? and published is not null and retired is null",
+                a.tenant(),profile);
+            db.update("""
+                update packet p set stage='SUPERSEDED' from matter m where p.firm_id=m.firm_id and p.matter_id=m.id
+                and m.firm_id=? and m.profile_id=? and p.stage in ('REVIEW','APPROVED')
+                """,a.tenant(),profile);
+        }
+        db.update("update rule_revision set publisher=?,published=now(),retired=case when ? then null else now() end where firm_id=? and id=?",
+            a.user(),live,a.tenant(),id);
+        scope.log(a.tenant(),a.user(),action,id);
+        return Map.of("action",action);
+    }
+
+    @PostMapping("/notes")
+    Map<String,UUID> record(@RequestHeader("X-Firm") String code, @PathVariable UUID matter, Principal actor,
+                            @RequestBody Entry input) {
+        Context c = context(code,matter,actor);
+        if (input.date()==null || !("ORDER".equals(input.kind()) || "HEARING".equals(input.kind())))
+            throw new IllegalArgumentException("Select a date and event");
+        UUID id = UUID.randomUUID();
+        db.update("insert into matter_note(firm_id,matter_id,id,actor,kind,event_date,reference) values (?,?,?,?,?,?,?)",
+            c.firm(),matter,id,c.actor(),input.kind(),input.date(),note(input.reference()));
+        scope.log(c.firm(),c.actor(),input.kind(),id);
+        return Map.of("id",id);
+    }
+
     private Context context(String code, UUID matter, Principal actor) {
         var access = cases.access(code, actor);
         var detail = cases.detail(access, matter);
         if (!"OPEN".equals(detail.get("status"))) throw new IllegalStateException("Reopen the matter first");
-        if (!"telangana-writ-demo".equals(detail.get("profile_id")) || !"NEW".equals(detail.get("filing_type")))
-            throw new IllegalStateException("No matching new Telangana civil writ profile");
+        String profile = (String) detail.get("profile_id");
         return new Context(access.tenant(), matter, access.user(), (Long) detail.get("version"),
-            team.role(access.firm(), access.user()));
+            team.role(access.firm(), access.user()),rules(access.tenant(),profile,(String)detail.get("filing_type")),profile);
     }
 
     private Map<String, Object> one(String sql, Object... args) {
@@ -81,7 +161,10 @@ class Filing {
             defect,defect_page,resolution,registration,created from packet
             where firm_id=? and matter_id=? order by created desc
             """, c.firm(), matter);
-        return Map.of("documents", docs, "packets", packets, "role", c.role(), "rehearsal", rehearsal, "release", RELEASE);
+        return Map.of("documents", docs, "packets", packets, "role", c.role(), "rehearsal", rehearsal, "release", c.rules().release(),
+            "profile",c.profile(),"checklist",c.rules().checklist(),
+            "notes",db.queryForList("select kind,event_date::text,reference,actor from matter_note where firm_id=? and matter_id=? order by event_date,recorded",c.firm(),matter),
+            "rules",db.queryForList("select id,source,extra,published,retired from rule_revision where firm_id=? and profile=? order by published desc",c.firm(),c.profile()));
     }
 
     @PostMapping("/uploads")
@@ -183,6 +266,10 @@ class Filing {
         return value.strip();
     }
 
+    static String packetDigest(String manifest, byte[] pdf) {
+        return Vault.digest((manifest + Vault.digest(pdf)).getBytes(StandardCharsets.UTF_8));
+    }
+
     @PostMapping("/packets")
     ResponseEntity<Map<String, Object>> build(@RequestHeader("X-Firm") String code, @PathVariable UUID matter,
                                               Principal actor, @RequestBody Build input) {
@@ -203,7 +290,7 @@ class Filing {
         var parts = new ArrayList<Papers.Part>();
         var names = new HashSet<String>();
         var kinds = new HashSet<String>();
-        var manifest = new StringBuilder(RELEASE + "|" + matter + "|" + c.version() + "\n");
+        var manifest = new StringBuilder(c.rules().release() + "|" + matter + "|" + c.version() + "\n");
         long size = 0;
         int page = 2;
         for (UUID id : input.order()) {
@@ -223,19 +310,19 @@ class Filing {
             kinds.add(kind);
             parts.add(new Papers.Part(label, original(row)));
         }
-        if (!kinds.containsAll(Set.of("PETITION","AFFIDAVIT","ANNEXURE")))
-            throw new IllegalStateException("Demo checklist requires petition, affidavit and annexure");
+        if (!kinds.containsAll(c.rules().checklist()))
+            throw new IllegalStateException("Demo checklist requires " + c.rules().checklist());
         if (previous != null && manifest.toString().equals(prior.get(0).get("manifest")))
             throw new IllegalStateException("Choose a corrected revision or change the index");
-        byte[] pdf = Papers.assemble(parts);
-        String digest = Vault.digest((manifest.toString() + Vault.digest(pdf)).getBytes(StandardCharsets.UTF_8));
+        byte[] pdf = Papers.assemble(parts,c.rules().title());
+        String digest = packetDigest(manifest.toString(),pdf);
         UUID id = UUID.randomUUID();
         db.update("update packet set stage='SUPERSEDED' where firm_id=? and matter_id=? and stage in ('REVIEW','APPROVED')",
             c.firm(), matter);
         db.update("""
             insert into packet(firm_id,matter_id,id,previous,release,manifest,digest,pdf,stage,resolution)
             values (?,?,?,?,?,?,?,?,'REVIEW',?)
-            """, c.firm(), matter, id, previous, RELEASE, manifest.toString(), digest, pdf, resolution);
+            """, c.firm(), matter, id, previous, c.rules().release(), manifest.toString(), digest, pdf, resolution);
         scope.log(c.firm(), c.actor(), "ASSEMBLE", id);
         return ResponseEntity.status(201).eTag(digest).body(Map.of("id",id,"digest",digest,"manifest",manifest.toString()));
     }
@@ -263,7 +350,7 @@ class Filing {
             c.firm(), matter, id);
         String stage = (String) p.get("stage");
         if (!tag.equals("\"" + p.get("digest") + "\"") || "SUPERSEDED".equals(stage)
-                || !p.get("manifest").toString().startsWith(RELEASE + "|" + matter + "|" + c.version() + "\n"))
+                || !p.get("manifest").toString().startsWith(c.rules().release() + "|" + matter + "|" + c.version() + "\n"))
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED);
         if (action.equals("approve")) {
             if (!"REVIEW".equals(stage)) throw new IllegalStateException("Not in review");
@@ -330,7 +417,7 @@ class Filing {
                 int pages = Integer.parseInt(last.substring(last.lastIndexOf(" pp. ") + 5).split(" ")[0].split("-")[1]);
                 if (input.page() < 1 || input.page() > pages) throw new IllegalArgumentException("Invalid defect page");
                 db.update("""
-                    update packet set stage='RETURNED',reviewer=?,defect=?,defect_page=?
+                    update packet set stage='RETURNED',returned_at=clock_timestamp(),reviewer=?,defect=?,defect_page=?
                     where firm_id=? and matter_id=? and id=?
                     """, reviewer, note(input.note()), input.page(), tenant, matter, id);
             } else {
