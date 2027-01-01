@@ -1,0 +1,84 @@
+{
+  "model": "local-en-v2",
+  "synthetic": true,
+  "classification": {
+    "AFFIDAVIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "ANNEXURE": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "PETITION": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.8571428571428571,
+      "support": 4.0
+    },
+    "VAKALATNAMA": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.8571428571428571,
+      "support": 4.0
+    },
+    "micro avg": {
+      "precision": 1.0,
+      "recall": 0.875,
+      "f1-score": 0.9333333333333333,
+      "support": 16.0
+    },
+    "macro avg": {
+      "precision": 1.0,
+      "recall": 0.875,
+      "f1-score": 0.9285714285714286,
+      "support": 16.0
+    },
+    "weighted avg": {
+      "precision": 1.0,
+      "recall": 0.875,
+      "f1-score": 0.9285714285714286,
+      "support": 16.0
+    }
+  },
+  "TEXT": {
+    "characters": 317,
+    "edits": 0,
+    "correct_class": 4,
+    "false_flags": 0,
+    "pages": 4,
+    "matched_fields": 12,
+    "cer": 0.0
+  },
+  "OCR": {
+    "characters": 317,
+    "edits": 1,
+    "correct_class": 4,
+    "false_flags": 0,
+    "pages": 4,
+    "matched_fields": 12,
+    "cer": 0.0031545741324921135
+  },
+  "quality": [
+    [
+      "BLANK",
+      "NO_TEXT"
+    ],
+    [],
+    [
+      "DUPLICATE_OF_2"
+    ],
+    [
+      "LOW_CONTRAST"
+    ]
+  ],
+  "retrieval": {
+    "correct_of_40": 36,
+    "abstained_of_20": 20,
+    "gate": true
+  }
+}

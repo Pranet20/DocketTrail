@@ -61,7 +61,7 @@ export function Workspace() {
       </form>
       <form onSubmit={e => { e.preventDefault(); void run("invite", new FormData(e.currentTarget)); }}>
         <label>Recipient user ID<input name="user" required /></label>
-        <label>Role <select name="role"><option>CLERK</option><option>ADVOCATE</option><option>ADMIN</option></select></label>
+        <label>Role <select name="role"><option>CLERK</option><option>ADVOCATE</option><option>ADMIN</option><option>ACCOUNTANT</option><option>SUPPORT</option></select></label>
         <button disabled={!code}>Invite</button>
       </form>
       {team.map(g => <article key={g.id}>

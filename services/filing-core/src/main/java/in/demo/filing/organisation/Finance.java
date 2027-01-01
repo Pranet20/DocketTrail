@@ -32,7 +32,7 @@ class Finance {
     private UUID manager(String code, Principal actor) {
         var firm=firms.get(code);
         var role=team.role(firm,actor.getName());
-        if (firm.archived() || !(role==Team.Role.OWNER || role==Team.Role.ADMIN))
+        if (firm.archived() || !(role==Team.Role.OWNER || role==Team.Role.ADMIN || role==Team.Role.ACCOUNTANT))
             throw new NoSuchElementException("Finance review unavailable");
         return scope.bind(code);
     }
@@ -66,7 +66,7 @@ class Finance {
                              @PathVariable UUID matter, @PathVariable UUID invoice, @RequestBody Request r) {
         UUID firm=advocate(code,actor,matter);
         var bill=one(Billing.SUMMARY+" and i.matter_id=? and i.id=?"+Billing.GROUP,firm,matter,invoice);
-        if (r.id()==null || r.kind()==null || !Set.of("PAY","WAIVER","REFUND").contains(r.kind())
+        if (r.id()==null || r.kind()==null || !Set.of("PAY","WAIVER","REFUND","TOPUP").contains(r.kind())
                 || r.amount()==null || r.amount()<=0 || r.component()==null)
             throw new IllegalArgumentException("Use a positive number of paise and an order ID");
         var replay=db.queryForList("""
@@ -77,15 +77,23 @@ class Finance {
             if (!replay.get(0)) throw new IllegalStateException("Conflicting order ID");
             return Map.of("id",r.id());
         }
-        if ("REFUND".equals(r.kind())) {
+        if ("TOPUP".equals(r.kind())) {
+            long outstanding=db.queryForObject("""
+                select coalesce(sum(case when kind='REFUND' then amount else -amount end),0)
+                from money_order where firm_id=? and invoice_id=? and component=?
+                and kind in ('REFUND','TOPUP') and state='SETTLED'
+                """,Long.class,firm,invoice,r.component());
+            if (r.amount()!=outstanding || !Set.of("APPROVED","QUEUED","RECEIVED","REGISTERED").contains(bill.get("stage")))
+                throw new IllegalStateException("Repay only the settled component deficit on a usable packet");
+        } else if ("REFUND".equals(r.kind())) {
             long limit=switch(r.component()) {
                 case "BASE" -> (long)bill.get("base");
                 case "PAGES" -> (long)bill.get("total")-(long)bill.get("base");
                 default -> throw new IllegalArgumentException("Select a refundable component");
             };
             long used=db.queryForObject("""
-                select coalesce(sum(amount),0) from money_order where firm_id=? and invoice_id=?
-                and component=? and kind='REFUND' and state not in ('DECLINED','FAILED')
+                select coalesce(sum(case when kind='REFUND' then amount else -amount end),0) from money_order where firm_id=? and invoice_id=?
+                and component=? and ((kind='REFUND' and state not in ('DECLINED','FAILED')) or (kind='TOPUP' and state='SETTLED'))
                 """,Long.class,firm,invoice,r.component());
             if ((long)bill.get("paid")==0 || r.amount()>limit-used)
                 throw new IllegalStateException("Insufficient refundable balance");
@@ -157,6 +165,19 @@ class Finance {
         return Map.of("state",result);
     }
 
+    private UUID support(String code, Principal actor) {
+        var firm=firms.get(code);
+        var role=team.role(firm,actor.getName());
+        if (firm.archived() || role==null || !Set.of(Team.Role.OWNER,Team.Role.ADMIN,Team.Role.SUPPORT).contains(role))
+            throw new NoSuchElementException("Ticket access unavailable");
+        return scope.bind(code);
+    }
+
+    @GetMapping("/tickets")
+    List<?> tickets(@RequestHeader("X-Firm") String code, Principal actor) {
+        return db.queryForList("select job,revision,category,resolved from job_ticket where firm_id=?",support(code,actor));
+    }
+
     @GetMapping("/desk")
     Map<String,?> desk(@RequestHeader("X-Firm") String code, Principal actor) {
         UUID firm=manager(code,actor);
@@ -171,6 +192,7 @@ class Finance {
                 select actor,action,object_id,occurred_at from audit_event where firm_id=? and
                 action ~ '^(REQUEST_|DEMO_|APPROVED$|DECLINED$|TICKET_)' order by occurred_at desc limit 100
                 """,firm),
+            "causes",db.queryForList("select category,count(*) as count from filing_finding where firm_id=? group by category",firm),
             "corrections",db.queryForMap("""
                 select count(*) filter(where n.created is null) as open_returns,
                   percentile_cont(0.5) within group(order by extract(epoch from n.created-p.returned_at)) as median_seconds
@@ -178,7 +200,7 @@ class Finance {
                 (select min(created) created from packet where firm_id=p.firm_id and matter_id=p.matter_id
                  and previous=p.id and stage<>'SUPERSEDED') n on true where p.firm_id=? and p.stage='RETURNED'
                 """,firm),
-            "tickets",db.queryForList("select job,revision,category,resolved from job_ticket where firm_id=?",firm));
+            "tickets",team.role(firms.get(code),actor.getName())==Team.Role.ACCOUNTANT?List.of():db.queryForList("select job,revision,category,resolved from job_ticket where firm_id=?",firm));
     }
 
     @PostMapping("/tickets/{job}/{action:open|resolve}")
@@ -202,7 +224,7 @@ class Finance {
                 """,t.category(),firm,job,actor.getName(),t.revision())!=1)
                 throw new IllegalStateException("Unavailable or duplicate ticket");
         } else {
-            firm=manager(code,actor);
+            firm=support(code,actor);
             if (db.update("update job_ticket set resolved=true where firm_id=? and job=? and revision=? and not resolved",
                     firm,job,t.revision())!=1) throw new IllegalStateException("No open ticket");
         }

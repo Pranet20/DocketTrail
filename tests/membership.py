@@ -86,6 +86,8 @@ with sync_playwright() as p:
             buffer = BytesIO()
             pdf = Canvas(buffer)
             pdf.drawString(60, 720, "Synthetic " + kind)
+            if os.getenv("TEST_AI"):
+                pdf.drawString(60, 690, "Petitioner: Mira Sen")
             pdf.save()
             c.get_by_label("Document class").select_option(kind)
             c.get_by_label("PDF file").set_input_files(
@@ -98,6 +100,23 @@ with sync_playwright() as p:
             c.get_by_text("Upload or resume", exact=True).click()
             row = c.locator(".filing div").filter(has_text=kind + ".pdf v1")
             row.get_by_text("Add to index").click()
+        if os.getenv("TEST_AI"):
+            preview = c.get_by_text("Preview pages", exact=True).first
+            preview.press("Enter")
+            c.locator(".filing img").first.wait_for()
+            c.get_by_text("Close preview", exact=True).first.press("Enter")
+            c.get_by_text("Document intelligence", exact=True).click()
+            c.get_by_text("Analyze document", exact=True).click()
+            c.get_by_text("Apply Mira Sen to selected party").click(timeout=60000)
+            c.get_by_text("ACCEPT · Example Client").wait_for()
+            c.get_by_label("Search analyzed pages").fill("claimant")
+            c.get_by_text("Find evidence").click()
+            c.get_by_text("#p1 · similarity").wait_for(timeout=60000)
+            c.get_by_label("Search exercise instructions").check()
+            c.get_by_label("Search analyzed pages").fill("waiver approval")
+            c.get_by_text("Find evidence").click()
+            c.get_by_text("According to D5-waiver").wait_for(timeout=60000)
+            print("PASS local analysis, review, synonym search and grounded answer")
         c.get_by_text("Assemble review PDF").click()
         c.get_by_text("REVIEW · Simulation", exact=True).wait_for()
         with c.expect_download() as download:
@@ -132,7 +151,7 @@ with sync_playwright() as p:
         owner = a.get_by_text("Your user ID").inner_text().split()[-1]
         c.get_by_text("Dispatch approved packets").click()
         c.get_by_label("Target account ID").fill(owner)
-        c.get_by_label("Instructions").fill("Review synthetic notice")
+        c.get_by_label("Instructions", exact=True).fill("Review synthetic notice")
         c.get_by_text("Assign one delivery").click()
         c.get_by_text("ELECTRONIC · ASSIGNED").wait_for()
         a.get_by_text("Refresh my inbox").click()
@@ -169,6 +188,9 @@ with sync_playwright() as p:
             a.get_by_text("TEST-REFUND · MATCH").wait_for()
             a.get_by_text("TEST-PAY · MATCH").wait_for()
             print("PASS partial refund, reversal, statement and mobile layout")
+    if os.getenv("TEST_AI") and os.getenv("TEST_FILING"):
+        a.get_by_text("Load cases", exact=True).click()
+        a.get_by_text("OPEN · v2", exact=False).wait_for()
     a.get_by_text("Close case").click()
     a.get_by_text("Reopen case").click()
     a.get_by_text("Close case").wait_for()

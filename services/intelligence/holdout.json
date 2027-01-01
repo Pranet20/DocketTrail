@@ -1,0 +1,72 @@
+{
+  "model": "local-en-v2",
+  "synthetic": true,
+  "native": {
+    "samples": [
+      {
+        "expected": "AFFIDAVIT",
+        "predicted": "AFFIDAVIT",
+        "edits": 0,
+        "chars": 109,
+        "fields": 2
+      },
+      {
+        "expected": "ANNEXURE",
+        "predicted": "ANNEXURE",
+        "edits": 0,
+        "chars": 112,
+        "fields": 2
+      },
+      {
+        "expected": "PETITION",
+        "predicted": "PETITION",
+        "edits": 0,
+        "chars": 113,
+        "fields": 2
+      },
+      {
+        "expected": "VAKALATNAMA",
+        "predicted": "VAKALATNAMA",
+        "edits": 0,
+        "chars": 115,
+        "fields": 2
+      }
+    ],
+    "correct": 4,
+    "cer": 0.0
+  },
+  "scan": {
+    "samples": [
+      {
+        "expected": "AFFIDAVIT",
+        "predicted": "AFFIDAVIT",
+        "edits": 0,
+        "chars": 109,
+        "fields": 2
+      },
+      {
+        "expected": "ANNEXURE",
+        "predicted": "ANNEXURE",
+        "edits": 1,
+        "chars": 112,
+        "fields": 1
+      },
+      {
+        "expected": "PETITION",
+        "predicted": "PETITION",
+        "edits": 0,
+        "chars": 113,
+        "fields": 2
+      },
+      {
+        "expected": "VAKALATNAMA",
+        "predicted": "VAKALATNAMA",
+        "edits": 0,
+        "chars": 115,
+        "fields": 2
+      }
+    ],
+    "correct": 4,
+    "cer": 0.0022271714922048997
+  }
+}

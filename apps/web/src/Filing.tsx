@@ -1,16 +1,57 @@
+import { Intelligence } from "./Intelligence";
 import { Finance } from "./Finance";
 import { Dispatch } from "./Dispatch";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type DocumentRow = { id: string; filename: string; kind: string; state: string; revision: number;
   pages: number; searchable: boolean; digest: string; author: string; received: number; total: number };
 type Packet = { id: string; stage: string; digest: string; manifest: string; previous?: string;
   defect?: string; defect_page?: number; resolution?: string; receipt?: string; registration?: string };
-type Desk = { profile: string; checklist: string[];
+type Desk = { findings:{packet_id:string;ordinal:number;category:string;page:number;reason:string;assignee:string}[];
+  profile: string; checklist: string[];
   notes: {kind: string; event_date: string; actor: string; reference: string}[];
   rules: {id: string; source: string; extra: boolean; published?: string; retired?: string}[];
   documents: DocumentRow[]; packets: Packet[]; role: string; rehearsal: boolean; release: string };
 type Props = { actor: string; code: string; csrf: string; matter: string };
+
+function Preview({base,code,doc}:{base:string;code:string;doc:DocumentRow}) {
+  const [page,setPage]=useState(0);
+  const [image,setImage]=useState("");
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    setImage("");
+    setError("");
+    if (!page) return;
+    const controller=new AbortController();
+    let url="";
+    void fetch(base+"/documents/"+doc.id+"/pages/"+page,{headers:{"X-Firm":code},signal:controller.signal})
+      .then(async response=>{
+        if (!response.ok || response.headers.get("Content-Type")!=="image/png") throw new Error();
+        const blob=await response.blob();
+        if (!controller.signal.aborted) {
+          url=URL.createObjectURL(blob);
+          setImage(url);
+        }
+      }).catch(()=>{if (!controller.signal.aborted) setError("Preview unavailable.");});
+    return ()=>{controller.abort();if (url) URL.revokeObjectURL(url);};
+  },[base,code,doc.id,page]);
+  return <section>
+    <button onClick={()=>setPage(page?0:1)}>{page?"Close preview":"Preview pages"}</button>
+    {page>0 && <>
+      <button disabled={page===1} onClick={()=>setPage(page-1)}>Previous page</button>
+      <button disabled={page===doc.pages} onClick={()=>setPage(page+1)}>Next page</button>
+      <p role="status">{doc.filename} · {page} / {doc.pages} {error}</p>
+      {image && <img style={{maxWidth:"100%"}} src={image} alt={doc.filename+" page "+page} />}
+    </>}
+  </section>;
+}
+
+function differences(prior:string,current:string) {
+  const ranges=(manifest:string)=>manifest.trim().split("\n").slice(1);
+  const before=ranges(prior),after=ranges(current);
+  return [...before.filter(row=>!after.includes(row)).map(row=>"Earlier · "+row),
+    ...after.filter(row=>!before.includes(row)).map(row=>"Current · "+row)];
+}
 
 export function Filing({ actor, code, csrf, matter }: Props) {
   const [desk, setDesk] = useState<Desk>();
@@ -129,11 +170,14 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           </form>
           {desk.notes.map((n,i) => <p key={i}>{n.event_date} · {n.kind} · {n.reference} · {n.actor}</p>)}
         </details>
+        <Intelligence key={desk.documents.map(d=>d.id+d.state).join()} code={code} csrf={csrf} matter={matter}
+          docs={desk.documents} reviewer={desk.role==="ADVOCATE"} reload={()=>run()} />
         {desk.documents.map(d => <div key={d.id}>
           <p>{d.filename} v{d.revision} · {d.kind} · {d.state} · {d.received}/{d.total} bytes</p>
           {d.state === "READY" && <>
             <button onClick={() => void run(() => api("/documents/" + d.id, undefined, undefined, d.filename))}>
               Original · {d.pages} pages</button>
+            <Preview base={base} code={code} doc={d} />
             {d.searchable ? <button disabled={order.some(x => x.filename === d.filename)}
               onClick={() => setOrder([...order,d])}>Add to index</button> : <p>Manual review required. Assembly blocked.</p>}
           </>}
@@ -150,7 +194,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
         <p>Include {desk.checklist.join(", ")}. Check signature evidence, typography, accessibility,
           handwriting, attachments and respondent notices manually.</p>
         <label>Review evidence or correction explanation
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} />
+          <textarea placeholder="One resolution per line in finding order" value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} />
         </label>
         <button disabled={!order.length} onClick={() => void run(async () => {
           await api("/packets", { order: order.map(x => x.id), resolution: notes });
@@ -162,10 +206,24 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           <p>Packet {p.id} · Matter {matter}</p>
           <pre>{p.manifest}</pre>
           {p.previous && <details><summary>Replaces {p.previous} · {p.resolution}</summary>
+            <p>Changed source entries and page ranges</p>
+            <pre>{differences(desk.packets.find(x=>x.id===p.previous)?.manifest??"",p.manifest).join("\n")}</pre>
             <p>Prior index and page ranges</p>
             <pre>{desk.packets.find(x => x.id === p.previous)?.manifest}</pre>
           </details>}
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
+          {desk.findings.filter(f=>f.packet_id===p.id).map(f=><section key={f.ordinal}>
+            <p>{f.ordinal}. {f.category} · page {f.page} · {f.reason} · assigned to {f.assignee}</p>
+            {desk.role==="ADVOCATE" && !desk.packets.some(n=>n.previous===p.id && n.stage!=="SUPERSEDED") &&
+              <form onSubmit={e=>{
+                e.preventDefault();
+                const subject=new FormData(e.currentTarget).get("subject");
+                void run(()=>api("/packets/"+p.id+"/findings/"+f.ordinal,{subject}));
+              }}>
+                <label>Assigned member ID<input name="subject" required /></label>
+                <button>Delegate finding</button>
+              </form>}
+          </section>)}
           <p>{p.receipt} {p.registration}</p>
           {desk.role === "ADVOCATE" && p.stage !== "REVIEW" && <Finance code={code} csrf={csrf} matter={matter} packet={p.id} />}
           {desk.role === "ADVOCATE" && <>
