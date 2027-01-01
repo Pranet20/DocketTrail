@@ -17,7 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 class Filing {
     record Start(UUID id, String name, String kind, int size, String digest) {}
     record Build(List<UUID> order, String resolution) {}
-    record Decision(String action, String note, int page) {}
+    record Finding(String category,String note,int page) {}
+    record Decision(String action, String note, int page, String category, List<Finding> extra) {}
+    record Delegate(String subject) {}
     record Context(UUID firm, UUID matter, String actor, long version, Team.Role role, Rules rules, String profile) {}
     static final String RELEASE = "TG-HC-WRIT-DEMO-2026-06-v1";
     private final Matters cases;
@@ -165,6 +167,10 @@ class Filing {
             """, c.firm(), matter);
         return Map.of("documents", docs, "packets", packets, "role", c.role(), "rehearsal", rehearsal, "release", c.rules().release(),
             "profile",c.profile(),"checklist",c.rules().checklist(),
+            "findings",db.queryForList("""
+                select packet_id,ordinal,page,category,reason,assignee from filing_finding
+                where firm_id=? and matter_id=? order by packet_id,ordinal
+                """,c.firm(),matter),
             "notes",db.queryForList("select kind,event_date::text,reference,actor from matter_note where firm_id=? and matter_id=? order by event_date,recorded",c.firm(),matter),
             "rules",db.queryForList("select id,source,extra,published,retired from rule_revision where firm_id=? and profile=? order by published desc",c.firm(),c.profile()));
     }
@@ -272,6 +278,21 @@ class Filing {
         return Vault.digest((manifest + Vault.digest(pdf)).getBytes(StandardCharsets.UTF_8));
     }
 
+    @PostMapping("/packets/{id}/findings/{ordinal}")
+    Map<String,String> delegate(@RequestHeader("X-Firm") String code, Principal actor, @PathVariable UUID matter,
+                                @PathVariable UUID id,@PathVariable int ordinal,@RequestBody Delegate input) {
+        Context c=context(code,matter,actor);
+        advocate(c);
+        if (db.update("""
+            update filing_finding set assignee=? where firm_id=? and matter_id=? and packet_id=? and ordinal=?
+            and exists(select from assignment where firm_id=? and matter_id=? and subject=?)
+            and not exists(select from packet where firm_id=? and matter_id=? and previous=? and stage<>'SUPERSEDED')
+            """,input.subject(),c.firm(),matter,id,ordinal,c.firm(),matter,input.subject(),c.firm(),matter,id)!=1)
+            throw new IllegalStateException("Choose an assigned user and an unresolved finding");
+        scope.log(c.firm(),c.actor(),"DELEGATE_"+ordinal,id);
+        return Map.of("subject",input.subject());
+    }
+
     @PostMapping("/packets")
     ResponseEntity<Map<String, Object>> build(@RequestHeader("X-Firm") String code, @PathVariable UUID matter,
                                               Principal actor, @RequestBody Build input) {
@@ -288,6 +309,10 @@ class Filing {
             if (!"RETURNED".equals(prior.get(0).get("stage"))) throw new IllegalStateException("Attempt already sent");
             previous = (UUID) prior.get(0).get("id");
             resolution = note(input.resolution());
+            int count=db.queryForObject("select count(*) from filing_finding where firm_id=? and matter_id=? and packet_id=?",
+                Integer.class,c.firm(),matter,previous);
+            if (count>1 && resolution.lines().filter(line->!line.isBlank()).count()!=count)
+                throw new IllegalArgumentException("Give one resolution line per finding in order");
         }
         var parts = new ArrayList<Papers.Part>();
         var names = new HashSet<String>();
@@ -312,8 +337,9 @@ class Filing {
             kinds.add(kind);
             parts.add(new Papers.Part(label, original(row)));
         }
-        if (!kinds.containsAll(c.rules().checklist()))
-            throw new IllegalStateException("Demo checklist requires " + c.rules().checklist());
+        var missing=new ArrayList<>(c.rules().checklist());
+        missing.removeAll(kinds);
+        if (!missing.isEmpty()) throw new IllegalStateException("Missing from master index on page 1: "+missing);
         if (previous != null && manifest.toString().equals(prior.get(0).get("manifest")))
             throw new IllegalStateException("Choose a corrected revision or change the index");
         byte[] pdf = Papers.assemble(parts,c.rules().title());
@@ -419,7 +445,20 @@ class Filing {
             if (returned) {
                 String last = p.get("manifest").toString().stripTrailing();
                 int pages = Integer.parseInt(last.substring(last.lastIndexOf(" pp. ") + 5).split(" ")[0].split("-")[1]);
-                if (input.page() < 1 || input.page() > pages) throw new IllegalArgumentException("Invalid defect page");
+                var findings=new ArrayList<Finding>();
+                findings.add(new Finding(input.category()==null?"OTHER":input.category(),input.note(),input.page()));
+                if (input.extra()!=null) findings.addAll(input.extra());
+                if (findings.size()>20) throw new IllegalArgumentException("Use at most 20 findings");
+                for (int i=0;i<findings.size();i++) {
+                    var finding=findings.get(i);
+                    if (finding==null || finding.page()<1 || finding.page()>pages || finding.category()==null ||
+                            !Set.of("INDEX","PARTY","DOCUMENT","OTHER").contains(finding.category()))
+                        throw new IllegalArgumentException("Check finding category and page");
+                    db.update("""
+                        insert into filing_finding(firm_id,matter_id,packet_id,ordinal,category,page,reason,assignee)
+                        select firm_id,id,?,?,?,?,?,lead from matter where firm_id=? and id=?
+                        """,id,i+1,finding.category(),finding.page(),note(finding.note()),tenant,matter);
+                }
                 db.update("""
                     update packet set stage='RETURNED',returned_at=clock_timestamp(),reviewer=?,defect=?,defect_page=?
                     where firm_id=? and matter_id=? and id=?

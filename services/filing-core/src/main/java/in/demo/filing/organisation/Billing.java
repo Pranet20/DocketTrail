@@ -33,7 +33,7 @@ class Billing {
 
     static final String SUMMARY = """
         select i.*,p.stage,
-          coalesce(sum(o.amount) filter(where o.kind='PAY' and o.state='SETTLED'),0)::bigint paid,
+          coalesce(sum(o.amount) filter(where o.kind in ('PAY','TOPUP') and o.state='SETTLED'),0)::bigint paid,
           coalesce(sum(o.amount) filter(where o.kind='WAIVER' and o.state='APPROVED'),0)::bigint waived,
           coalesce(sum(o.amount) filter(where o.kind='REFUND' and o.state='SETTLED'),0)::bigint refunded,
           coalesce(sum(o.amount) filter(where o.kind='REFUND' and o.state in ('PENDING','APPROVED','UNKNOWN')),0)::bigint reserved

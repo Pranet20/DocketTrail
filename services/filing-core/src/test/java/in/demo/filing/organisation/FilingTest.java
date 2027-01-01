@@ -82,6 +82,8 @@ class FilingTest {
                         org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA), 12);
                     pen.newLineAtOffset(30, 700);
                     pen.showText("Synthetic exhibit " + i);
+                    pen.newLineAtOffset(0,-20);
+                    pen.showText("Petitioner: Mira Sen");
                     pen.endText();
                 }
             }
@@ -151,14 +153,20 @@ class FilingTest {
         call(get(registry),"lawyer",code,null,403);
         assertEquals(receipt,call(post(registry),"registry",code,receive,200));
         call(post(registry),"registry",code,Map.of("action","RETURN","page",12),400);
-        call(post(registry),"registry",code,Map.of("action","RETURN","page",12,"note","Clarify exhibit"),200);
-        call(post(base),"owner",code,Map.of("order",build.get("order"),"resolution","No changes"),409);
+        call(post(registry),"registry",code,Map.of("action","RETURN","page",12,"note","Clarify exhibit",
+            "extra",List.of(Map.of("category","INDEX","page",1,"note","Correct index"))),200);
+        call(post(path+"/findings/2"),"lawyer",code,Map.of("subject","outsider"),409);
+        call(post(path+"/findings/2"),"lawyer",code,Map.of("subject","lawyer"),200);
+        assertEquals(2,json.readTree(call(get(url),"lawyer",code,null,200)).get("findings").size());
+        assertTrue(call(get("/v1/finance/desk"),"owner",code,null,200).contains("INDEX"));
+        call(post(base),"owner",code,Map.of("order",build.get("order"),"resolution","No changes"),400);
+        call(post(base),"owner",code,Map.of("order",build.get("order"),"resolution","Nothing\nNo changes"),409);
         String reminders = call(get("/v1/dispatch/reminders"),"lawyer",code,null,200);
         assertEquals(1,json.readTree(reminders).size());
         assertFalse(reminders.contains("Clarify exhibit"));
         String replacement = upload("PETITION",10);
         String second = call(post(base),"owner",code,Map.of("order",List.of(replacement,affidavit,exhibit),
-            "resolution","Added explanatory page"),201);
+            "resolution","Added explanatory page\nFixed index"),201);
         assertTrue(second.contains("pp. 13-13"));
         assertEquals("[]",call(get("/v1/dispatch/reminders"),"lawyer",code,null,200));
         String revised = base + "/" + id(second);
@@ -392,5 +400,45 @@ class FilingTest {
         assertArrayEquals(valid,http.perform(get(proof).with(user("lawyer")).header("X-Firm",code))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
         assertTrue(call(get(jobs),"lawyer",code,null,200).contains(Vault.digest(valid)));
+    }
+
+    @Test
+    void manualPartyReviewAndIsolation() throws Exception {
+        approvePacket();
+        var docs=json.readTree(call(get(url),"lawyer",code,null,200)).get("documents");
+        String doc=docs.get(0).get("id").asText();
+        String ai=url.replace("/filing","/intelligence");
+        var manual=Map.of("version",1,"party",0,"page",1,"decision","MANUAL","value","Verified Person");
+        call(get(ai+"/review"),"owner",code,null,404);
+        call(post(ai+"/"+doc+"/review"),"owner",code,manual,404);
+        call(post(ai+"/"+doc+"/analyze"),"outsider",code,null,404);
+        call(post(ai+"/"+doc+"/review"),"lawyer",code,manual,200);
+        call(post(ai+"/"+doc+"/review"),"lawyer",code,manual,409);
+        var desk=json.readTree(call(get(ai+"/review"),"lawyer",code,null,200));
+        assertEquals("Verified Person",desk.at("/parties/0/name").asText());
+        assertEquals(2,desk.get("version").asInt());
+        assertTrue(call(get(url),"lawyer",code,null,200).contains("SUPERSEDED"));
+        assertThrows(IllegalStateException.class,()->new LocalModel(json,"/missing/python","none").run(Map.of()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="TEST_AI", matches="1")
+    void localIntelligence() throws Exception {
+        String doc=upload("PETITION",1);
+        String ai=url.replace("/filing","/intelligence");
+        var result=json.readTree(call(post(ai+"/"+doc+"/analyze"),"lawyer",code,null,200));
+        assertEquals("Mira Sen",result.at("/pages/0/entities/0/value").asText());
+        assertEquals(result,json.readTree(call(post(ai+"/"+doc+"/analyze"),"owner",code,null,200)));
+        var query=Map.of("query","claimant","rules",false);
+        String hit=call(post(ai+"/search"),"lawyer",code,query,200);
+        assertTrue(hit.contains(doc+"#p1") && hit.contains("Mira Sen"));
+        firm(code+"b");
+        call(post(ai+"/search"),"lawyer",code+"b",query,404);
+        var accept=Map.of("version",1,"party",0,"page",1,"entity",0,"decision","ACCEPT","value","Forged");
+        assertTrue(call(post(ai+"/"+doc+"/review"),"lawyer",code,accept,200).contains("Mira Sen"));
+        call(post(ai+"/"+doc+"/review"),"lawyer",code,accept,409);
+        upload("PETITION",1);
+        call(post(ai+"/"+doc+"/analyze"),"lawyer",code,null,404);
+        assertFalse(call(post(ai+"/search"),"lawyer",code,query,200).contains(doc));
     }
 }

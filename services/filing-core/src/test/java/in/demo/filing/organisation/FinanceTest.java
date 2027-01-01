@@ -163,4 +163,31 @@ class FinanceTest {
         assertEquals("EXTERNAL_ONLY",diff.get("D").asText());
         assertEquals("MISMATCH",diff.get("B").asText());
     }
+
+    @Test
+    void limitedRolesAndTopUp() throws Exception {
+        for (String role:List.of("ACCOUNTANT","SUPPORT")) {
+            String grant=f.id(f.call(post(f.team),"owner",f.code,Map.of("user",role,"role",role),200));
+            f.call(post(f.team+"/"+grant+"/accept"),role,f.code,null,200);
+            f.call(get(f.url),role,f.code,null,404);
+        }
+        f.call(get(root+"desk"),"SUPPORT",f.code,null,404);
+        f.call(get(root+"tickets"),"ACCOUNTANT",f.code,null,404);
+        f.call(get(root+"tickets"),"SUPPORT",f.code,null,200);
+        f.call(get(root+"desk"),"ACCOUNTANT",f.code,null,200);
+        String pay=request("PAY","TOTAL",50500,200);
+        f.call(post(pay+"/report"),"ACCOUNTANT",f.code,report(50500,"PAY","SETTLED"),200);
+        String refund=request("REFUND","BASE",10000,200);
+        f.call(post(refund+"/approve"),"ACCOUNTANT",f.code,null,200);
+        request("TOPUP","BASE",10000,409);
+        f.call(post(refund+"/report"),"ACCOUNTANT",f.code,report(10000,"REF","SETTLED"),200);
+        queue(409);
+        request("TOPUP","BASE",10001,409);
+        String topup=request("TOPUP","BASE",10000,200);
+        request("TOPUP","BASE",10000,409);
+        f.call(post(topup+"/report"),"ACCOUNTANT",f.code,report(10000,"TOP","SETTLED"),200);
+        request("TOPUP","BASE",10000,409);
+        queue(200);
+        request("REFUND","BASE",50000,200);
+    }
 }

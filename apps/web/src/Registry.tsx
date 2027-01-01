@@ -14,7 +14,11 @@ export function Registry({ csrf }: { csrf: string }) {
       const response = await fetch(route, {
         method: read ? "GET" : "POST",
         headers: { "X-Firm": String(form.get("firm")), "X-CSRF-TOKEN": csrf, "Content-Type": "application/json" },
-        body: read ? undefined : JSON.stringify({ action, note: form.get("reason"), page: Number(form.get("page")) }),
+        body: read ? undefined : JSON.stringify({ action, note: form.get("reason"), page: Number(form.get("page")),
+          category:form.get("category"),extra:String(form.get("extra")).split("\n").filter(s=>s.trim()).map(line=>{
+            const [category,page,...words]=line.trim().split(/\s+/);
+            return {category,page:Number(page),note:words.join(" ")};
+          }) }),
         signal: AbortSignal.timeout(30000)
       });
       if (!response.ok) throw new Error("Review unavailable. Check identity, stage and inputs (" + response.status + ").");
@@ -46,6 +50,9 @@ export function Registry({ csrf }: { csrf: string }) {
         <label>Packet UUID<input required name="packet" /></label>
         <button value="RECEIVE">Receive attempt</button>
         <button value="PDF">Inspect PDF</button>
+        <label>Finding category<select name="category"><option>DOCUMENT</option><option>INDEX</option>
+          <option>PARTY</option><option>OTHER</option></select></label>
+        <label>Additional findings · one per line<textarea name="extra" placeholder="INDEX 1 Correct page numbering" /></label>
         <label>Defect page<input type="number" min="1" name="page" /></label>
         <label>Return reason<textarea name="reason" maxLength={1000} /></label>
         <button value="RETURN">Return for correction</button>

@@ -1,3 +1,4 @@
+import { Intelligence } from "./Intelligence";
 import { Finance } from "./Finance";
 import { Dispatch } from "./Dispatch";
 import { useState } from "react";
@@ -6,7 +7,8 @@ type DocumentRow = { id: string; filename: string; kind: string; state: string; 
   pages: number; searchable: boolean; digest: string; author: string; received: number; total: number };
 type Packet = { id: string; stage: string; digest: string; manifest: string; previous?: string;
   defect?: string; defect_page?: number; resolution?: string; receipt?: string; registration?: string };
-type Desk = { profile: string; checklist: string[];
+type Desk = { findings:{packet_id:string;ordinal:number;category:string;page:number;reason:string;assignee:string}[];
+  profile: string; checklist: string[];
   notes: {kind: string; event_date: string; actor: string; reference: string}[];
   rules: {id: string; source: string; extra: boolean; published?: string; retired?: string}[];
   documents: DocumentRow[]; packets: Packet[]; role: string; rehearsal: boolean; release: string };
@@ -129,6 +131,8 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           </form>
           {desk.notes.map((n,i) => <p key={i}>{n.event_date} · {n.kind} · {n.reference} · {n.actor}</p>)}
         </details>
+        <Intelligence key={desk.documents.map(d=>d.id+d.state).join()} code={code} csrf={csrf} matter={matter}
+          docs={desk.documents} reviewer={desk.role==="ADVOCATE"} reload={()=>run()} />
         {desk.documents.map(d => <div key={d.id}>
           <p>{d.filename} v{d.revision} · {d.kind} · {d.state} · {d.received}/{d.total} bytes</p>
           {d.state === "READY" && <>
@@ -150,7 +154,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
         <p>Include {desk.checklist.join(", ")}. Check signature evidence, typography, accessibility,
           handwriting, attachments and respondent notices manually.</p>
         <label>Review evidence or correction explanation
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} />
+          <textarea placeholder="One resolution per line in finding order" value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} />
         </label>
         <button disabled={!order.length} onClick={() => void run(async () => {
           await api("/packets", { order: order.map(x => x.id), resolution: notes });
@@ -166,6 +170,18 @@ export function Filing({ actor, code, csrf, matter }: Props) {
             <pre>{desk.packets.find(x => x.id === p.previous)?.manifest}</pre>
           </details>}
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
+          {desk.findings.filter(f=>f.packet_id===p.id).map(f=><section key={f.ordinal}>
+            <p>{f.ordinal}. {f.category} · page {f.page} · {f.reason} · assigned to {f.assignee}</p>
+            {desk.role==="ADVOCATE" && !desk.packets.some(n=>n.previous===p.id && n.stage!=="SUPERSEDED") &&
+              <form onSubmit={e=>{
+                e.preventDefault();
+                const subject=new FormData(e.currentTarget).get("subject");
+                void run(()=>api("/packets/"+p.id+"/findings/"+f.ordinal,{subject}));
+              }}>
+                <label>Assigned member ID<input name="subject" required /></label>
+                <button>Delegate finding</button>
+              </form>}
+          </section>)}
           <p>{p.receipt} {p.registration}</p>
           {desk.role === "ADVOCATE" && p.stage !== "REVIEW" && <Finance code={code} csrf={csrf} matter={matter} packet={p.id} />}
           {desk.role === "ADVOCATE" && <>

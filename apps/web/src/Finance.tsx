@@ -4,7 +4,7 @@ import { request } from "./Firms";
 type Bill = { id:string; packet_id:string; base:number; pages:number; rate:number; total:number;
   paid:number; waived:number; refunded:number; reserved:number; issued:string; stage:string };
 type Order = { id:string; invoice_id?:string; component:string; kind:string; state:string; amount:number };
-type Desk = { invoices:Bill[]; orders:Order[]; events:{order_id:string;reference:string;result:string;reported:number;currency:string}[];
+type Desk = { causes:{category:string;count:number}[]; invoices:Bill[]; orders:Order[]; events:{order_id:string;reference:string;result:string;reported:number;currency:string}[];
   journal:{order_id:string;debit:string;credit:string;paise:number;posted:string}[];
   balances:{debit:string;credit:string;paise:string}[];
   corrections:{open_returns:number;median_seconds:number|null};
@@ -15,6 +15,7 @@ const money = (n:number) => new Intl.NumberFormat("en-IN",{style:"currency",curr
 
 export function Finance({code,csrf,matter,packet}:Props) {
   const [data,setData]=useState<Desk>();
+  const [tickets,setTickets]=useState<Desk["tickets"]>([]);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [comparison,setComparison]=useState<Record<string,string>>();
@@ -27,12 +28,17 @@ export function Finance({code,csrf,matter,packet}:Props) {
     setBusy(true);
     setMessage("");
     try {
-      if (path) {
+      if (path && path!=="tickets") {
         const key=JSON.stringify([path,body]);
         if (pending.current.key!==key) pending.current={key,id:crypto.randomUUID()};
         const payload=body && !path.startsWith("tickets/") ? {...body,id:pending.current.id} : body;
         await request(root+path,"POST",payload,csrf,headers);
         pending.current.key="";
+      }
+      if (path?.startsWith("tickets")) {
+        setTickets(await request(root+"tickets","GET",undefined,"",headers));
+        setMessage("Tickets refreshed.");
+        return;
       }
       if (matter) {
         const result=await request(root+"matter/"+matter+"/invoice/"+packet,"POST",{},csrf,headers);
@@ -49,6 +55,9 @@ export function Finance({code,csrf,matter,packet}:Props) {
     <p>INR simulation only. No money moves. Enter amounts in whole paise.</p>
     <fieldset disabled={busy}>
       <button onClick={()=>void refresh()}>{matter?"View invoice":"Refresh finance desk"}</button>
+      {!matter && <button onClick={()=>void refresh("tickets")}>Support queue</button>}
+      {tickets.map(t=><p key={t.job+t.revision}>{t.job} · {t.category} · {t.resolved?"Resolved":
+        <button onClick={()=>void refresh("tickets/"+t.job+"/resolve",{revision:t.revision})}>Resolve ticket</button>}</p>)}
       {data?.invoices.map(b=>{
         const order="matter/"+matter+"/orders/"+b.id;
         const occupied=data.orders.some(o=>(matter || o.invoice_id===b.id) && o.kind!=="REFUND" &&
@@ -63,6 +72,13 @@ export function Finance({code,csrf,matter,packet}:Props) {
             {["PAY","WAIVER"].map(kind=><button key={kind} onClick={()=>void refresh(order,
               {kind,amount:b.total,component:"TOTAL"})}>{kind==="PAY"?"Request payment":"Request waiver"}</button>)}
           </>}
+          {matter && ["BASE","PAGES"].map(component=>{
+            const rows=data.orders.filter(o=>o.component===component);
+            const due=rows.filter(o=>o.state==="SETTLED").reduce((n,o)=>n+(o.kind==="REFUND"?o.amount:-o.amount),0);
+            if (due<=0 || rows.some(o=>o.kind==="TOPUP" && ["PENDING","UNKNOWN"].includes(o.state))) return null;
+            return <button key={component} onClick={()=>void refresh(order,{kind:"TOPUP",component,amount:due})}>
+              Repay {component} · {money(due)}</button>;
+          })}
           {matter && b.paid>b.refunded+b.reserved && <form onSubmit={e=>{
             e.preventDefault();
             const fields=new FormData(e.currentTarget);
@@ -81,11 +97,11 @@ export function Finance({code,csrf,matter,packet}:Props) {
         return <section key={o.id+o.state}>
           <h4>{o.kind} · {o.state} · {money(o.amount)}</h4>
           <p>{o.component} · {o.id} · {o.invoice_id}</p>
-          {!matter && o.kind!=="PAY" && o.state==="PENDING" && <>
+          {!matter && ["REFUND","WAIVER"].includes(o.kind) && o.state==="PENDING" && <>
             <button onClick={()=>void refresh(path+"approve")}>Approve {o.kind}</button>
             <button onClick={()=>void refresh(path+"decline")}>Decline {o.kind}</button>
           </>}
-          {!matter && (lookup || (o.kind==="PAY" && o.state==="PENDING") ||
+          {!matter && (lookup || (["PAY","TOPUP"].includes(o.kind) && o.state==="PENDING") ||
             (o.kind==="REFUND" && o.state==="APPROVED")) && <form onSubmit={e=>{
               e.preventDefault();
               const fields=new FormData(e.currentTarget);
@@ -126,9 +142,8 @@ export function Finance({code,csrf,matter,packet}:Props) {
         </form>
         {comparison && Object.entries(comparison).map(([ref,result])=><p key={ref}>{ref} · {result}</p>)}
         <h4>Operations</h4>
+        {data.causes.map(c=><p key={c.category}>{c.category} · {c.count} findings</p>)}
         <p>Open returns {data.corrections.open_returns} · Median correction time in seconds {data.corrections.median_seconds ?? "unavailable"}</p>
-        {data.tickets.map(t=><p key={t.job+t.revision}>{t.job} · {t.category} · {t.resolved?"Resolved":
-          <button onClick={()=>void refresh("tickets/"+t.job+"/resolve",{revision:t.revision})}>Resolve ticket</button>}</p>)}
         <details><summary>Recent audit metadata</summary>
           {data.audit.map((a,i)=><p key={i}>{a.occurred_at} · {a.actor} · {a.action} · {a.object_id}</p>)}
         </details>

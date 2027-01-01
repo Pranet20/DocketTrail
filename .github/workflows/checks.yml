@@ -25,9 +25,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify local English worker and retrieval thresholds
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-eng tesseract-ocr
+          python -m pip install -r services/intelligence/requirements.txt
+          python services/intelligence/evaluate.py
       - name: Create restricted runtime login and run Java tests
         working-directory: services/filing-core
         env:
+          TEST_AI: "1"
           PGPASSWORD: disposable-ci-owner
           DOCKET_MIGRATOR: postgres
           DOCKET_MIGRATOR_PASSWORD: disposable-ci-owner

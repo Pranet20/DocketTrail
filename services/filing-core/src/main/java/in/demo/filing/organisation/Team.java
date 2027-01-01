@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 class Team {
-    enum Role { OWNER, ADMIN, ADVOCATE, CLERK }
+    enum Role { OWNER, ADMIN, ADVOCATE, CLERK, ACCOUNTANT, SUPPORT }
     record Grant(String user, Role role, String issuer, Instant expires, UUID id) {
         boolean active() { return expires == null; }
     }

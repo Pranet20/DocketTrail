@@ -33,7 +33,7 @@ class Matters {
 
     private void eligible(Firm firm, String user) {
         Team.Role role = team.role(firm, user);
-        if (firm.archived() || role == null || role == Team.Role.ADMIN)
+        if (firm.archived() || role == null || role == Team.Role.ADMIN || role == Team.Role.ACCOUNTANT || role == Team.Role.SUPPORT)
             throw new NoSuchElementException("Workspace unavailable");
     }
 
