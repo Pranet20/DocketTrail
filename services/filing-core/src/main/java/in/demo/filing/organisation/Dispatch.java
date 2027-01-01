@@ -19,13 +19,17 @@ class Dispatch {
     private final FirmService firms;
     private final Team team;
     private final Matters cases;
+    private final Billing billing;
+    private final Vault vault;
 
-    Dispatch(JdbcTemplate db, Scope scope, FirmService firms, Team team, Matters cases) {
+    Dispatch(Vault vault, Billing billing, JdbcTemplate db, Scope scope, FirmService firms, Team team, Matters cases) {
         this.db = db;
         this.scope = scope;
         this.firms = firms;
         this.team = team;
         this.cases = cases;
+        this.billing = billing;
+        this.vault = vault;
     }
 
     private UUID bind(String code, Principal actor, boolean manager) {
@@ -100,6 +104,7 @@ class Dispatch {
                 and inventory=?) from dispatch where firm_id=? and id=?
             """, Boolean.class,a.user(),matter,j.packet(),target,kind,note,items,a.tenant(),j.id());
         if (prior.isEmpty()) {
+            billing.requireClear(a.tenant(),matter,j.packet());
             int count = db.update("""
                 insert into dispatch(firm_id,id,matter_id,packet_id,issuer,recipient,kind,instructions,inventory)
                 select p.firm_id,?,p.matter_id,p.id,?,?,?,?,? from packet p join matter m
@@ -110,33 +115,33 @@ class Dispatch {
                 and (?='ELECTRONIC' or exists(select from vendor where firm_id=? and subject=? and kind=? and active))
                 """,j.id(),a.user(),target,kind,note,items,a.tenant(),matter,j.packet(),kind,a.tenant(),target,kind);
             if (count!=1) throw new IllegalStateException("Check approval, version and vendor");
-            append(a.tenant(),j.id(),actor,0,"ASSIGNED","Initial assignment");
+            append(a.tenant(),j.id(),actor,0,"ASSIGNED","Initial assignment",items);
         } else if (!prior.get(0)) throw new IllegalStateException("Request ID already used");
         return Map.of("id",j.id());
     }
 
-    private void append(UUID firm, UUID id, Principal actor, int revision, String action, String proof) {
-        db.update("insert into dispatch_event(firm_id,job,revision,actor,action,proof) values (?,?,?,?,?,?)",
-            firm,id,revision,actor.getName(),action,required(proof,300));
+    private void append(UUID firm, UUID id, Principal actor, int revision, String action, String proof, String remaining) {
+        db.update("insert into dispatch_event(firm_id,job,revision,actor,action,proof,remaining) values (?,?,?,?,?,?,?)",
+            firm,id,revision,actor.getName(),action,required(proof,300),remaining);
         scope.log(firm,actor.getName(),"dispatch."+action,id);
     }
 
     private static final String JOBS = """
         select d.id,d.matter_id,d.packet_id,d.recipient,d.kind,d.instructions,d.inventory,d.expires,
-            e.action,e.revision,p.digest,
+            e.action,e.revision,p.digest,coalesce(e.remaining,d.inventory) as remaining,
             (d.expires>clock_timestamp() and m.status='OPEN' and p.stage not in ('RETURNED','SUPERSEDED')
             and (d.kind='ELECTRONIC' or coalesce(v.active,false))) as available
         from dispatch d join packet p on (p.firm_id,p.matter_id,p.id)=(d.firm_id,d.matter_id,d.packet_id)
         join matter m on (m.firm_id,m.id)=(d.firm_id,d.matter_id)
         left join vendor v on (v.firm_id,v.subject,v.kind)=(d.firm_id,d.recipient,d.kind)
-        cross join lateral (select action,revision from dispatch_event where firm_id=d.firm_id and job=d.id
+        cross join lateral (select action,revision,remaining from dispatch_event where firm_id=d.firm_id and job=d.id
             order by revision desc limit 1) e where d.firm_id=?
         """;
-    private static final String ACTIVE = " where available and action in ('ASSIGNED','RETRY','PICKUP')";
+    private static final String ACTIVE = " where available and action in ('ASSIGNED','RETRY','PICKUP','PARTIAL')";
 
     @GetMapping("/inbox")
     List<?> inbox(@RequestHeader("X-Firm") String code, Principal actor) {
-        return db.queryForList("select id,kind,instructions,inventory,expires,action,revision,digest from ("
+        return db.queryForList("select id,kind,instructions,inventory,remaining,expires,action,revision,digest from ("
             + JOBS + " and d.recipient=?) q" + ACTIVE + " order by expires",bind(code,actor,false),actor.getName());
     }
 
@@ -145,7 +150,9 @@ class Dispatch {
         var a = advocate(code,actor,matter);
         return Map.of("jobs",db.queryForList(JOBS+" and d.matter_id=? order by d.expires",a.tenant(),matter),
             "history",db.queryForList("""
-                select job,revision,actor,action,proof,recorded from dispatch_event e join dispatch d
+                select job,revision,actor,action,proof,recorded,remaining,
+                    (select digest from delivery_proof where firm_id=e.firm_id and job=e.job and revision=e.revision) as evidence
+                from dispatch_event e join dispatch d
                 on d.firm_id=e.firm_id and d.id=e.job where d.firm_id=? and d.matter_id=? order by recorded,revision
                 """,a.tenant(),matter));
     }
@@ -186,7 +193,7 @@ class Dispatch {
         String kind = (String) row.get("kind");
         String action = required(change.action(),30);
         boolean pending = Set.of("ASSIGNED","RETRY").contains(state);
-        boolean carrying = state.equals("PICKUP");
+        boolean carrying = Set.of("PICKUP","PARTIAL").contains(state);
         if (worker) {
             if (!available || !(pending || carrying)) throw new NoSuchElementException("Assignment unavailable");
         } else advocate(code,actor,(UUID) row.get("matter_id"));
@@ -194,7 +201,7 @@ class Dispatch {
         boolean allowed = worker ? switch (kind) {
             case "ELECTRONIC" -> Set.of("ACK","BOUNCE").contains(action);
             case "PROCESS" -> Set.of("REPORT","FAIL").contains(action);
-            case "PHYSICAL" -> pending ? action.equals("PICKUP") : Set.of("HANDOFF","RETURN").contains(action);
+            case "PHYSICAL" -> pending ? action.equals("PICKUP") : Set.of("HANDOFF","RETURN","PARTIAL").contains(action);
             default -> false;
         } : switch (action) {
             case "REVOKE" -> pending || Set.of("BOUNCE","FAIL").contains(state);
@@ -205,10 +212,55 @@ class Dispatch {
             default -> false;
         };
         if (!allowed) throw new IllegalStateException("Transition unavailable");
-        if (kind.equals("PHYSICAL") && !action.equals("REVOKE")
-                && !inventory(change.inventory()).equals(row.get("inventory")))
-            throw new IllegalStateException("Reconcile every item first");
-        append(firm,id,actor,change.revision()+1,action,change.proof());
+        String remaining=(String)row.get("remaining");
+        if (kind.equals("PHYSICAL") && !action.equals("REVOKE")) {
+            String items=inventory(change.inventory());
+            if (action.equals("PARTIAL")) {
+                var tags=new TreeSet<>(List.of(remaining.split(",")));
+                if (items.isEmpty() || !tags.containsAll(List.of(items.split(","))) || remaining.equals(items))
+                    throw new IllegalStateException("Hand off a proper subset of outstanding items");
+                tags.removeAll(List.of(items.split(",")));
+                remaining=String.join(",",tags);
+            } else {
+                if (!items.equals(action.equals("CLOSE") ? row.get("inventory") : remaining))
+                    throw new IllegalStateException("Reconcile every outstanding item first");
+                if (carrying) remaining="";
+            }
+        }
+        append(firm,id,actor,change.revision()+1,action,change.proof(),remaining);
         return Map.of("action",action);
+    }
+
+    @PostMapping(value="/{id}/evidence",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    Map<String,String> attach(@RequestHeader("X-Firm") String code, Principal actor, @PathVariable UUID id,
+                              @RequestPart Event change, @RequestPart org.springframework.web.multipart.MultipartFile file) {
+        var result=event(code,actor,id,change);
+        if (file.isEmpty() || file.getSize()>1000000) throw new IllegalArgumentException("Use a PDF up to 1 MB");
+        try {
+            byte[] bytes=file.getBytes();
+            if (!"CLEAN".equals(vault.scan(bytes))) throw new IllegalStateException("Evidence scan unavailable or failed");
+            if (!Papers.inspect(bytes).searchable()) throw new IllegalArgumentException("Use a searchable static PDF");
+            db.update("insert into delivery_proof(firm_id,job,revision,digest,pdf) values (?,?,?,?,?)",
+                scope.bind(code),id,change.revision()+1,Vault.digest(bytes),bytes);
+        } catch (java.io.IOException error) {
+            throw new IllegalArgumentException("Unreadable proof PDF");
+        }
+        return result;
+    }
+
+    @GetMapping("/{id}/evidence/{revision}")
+    ResponseEntity<byte[]> proof(@RequestHeader("X-Firm") String code, Principal actor, @PathVariable UUID id,
+                                 @PathVariable int revision) {
+        UUID firm=bind(code,actor,false);
+        UUID matter=db.queryForList("select matter_id from dispatch where firm_id=? and id=?",UUID.class,firm,id)
+            .stream().findFirst().orElseThrow();
+        advocate(code,actor,matter);
+        var row=db.queryForList("select digest,pdf from delivery_proof where firm_id=? and job=? and revision=?",
+            firm,id,revision).stream().findFirst().orElseThrow();
+        byte[] bytes=(byte[])row.get("pdf");
+        if (!Vault.digest(bytes).equals(row.get("digest"))) throw new IllegalStateException("Proof checksum mismatch");
+        scope.log(firm,actor.getName(),"dispatch.proof",id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+            .header("Content-Disposition","attachment; filename=proof.pdf").body(bytes);
     }
 }

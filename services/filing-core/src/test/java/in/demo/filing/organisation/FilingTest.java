@@ -56,7 +56,7 @@ class FilingTest {
         call(post(root), "owner", name, Map.of("code", name, "name", "Example"), 201);
     }
 
-    private String url;
+    String url;
     private String client;
 
     @org.junit.jupiter.api.BeforeEach
@@ -291,6 +291,14 @@ class FilingTest {
         step(other,"runner",1,"HANDOFF","A,B",404);
         step(other,"lawyer",1,"RECOVER","A,B",200);
         step(other,"lawyer",2,"CLOSE","A,B",200);
+        call(post(dispatch+"vendors/add"),"owner",code,Map.of("subject","driver","kind","PHYSICAL","label","Driver"),200);
+        String split = assign("PHYSICAL","driver");
+        step(split,"driver",0,"PICKUP","A,B",200);
+        step(split,"driver",1,"PARTIAL","B",200);
+        step(split,"driver",2,"PARTIAL","B",409);
+        step(split,"lawyer",2,"CLOSE","A,B",409);
+        step(split,"driver",2,"RETURN","A",200);
+        step(split,"lawyer",3,"CLOSE","A,B",200);
     }
 
     @Test
@@ -361,5 +369,28 @@ class FilingTest {
             var second = workers.submit(revoke);
             assertEquals(Set.of(200,409),Set.of(first.get(),second.get()));
         }
+    }
+
+    @Test
+    void evidenceAndZeroFee() throws Exception {
+        approvePacket();
+        String path=assign("ELECTRONIC","recipient");
+        var bill=json.readTree(call(post("/v1/finance/matter/"+url.split("/")[3]+"/invoice/"+packet),"lawyer",code,null,200));
+        assertEquals(0,bill.at("/invoice/total").asLong());
+        assertEquals(0,bill.get("orders").size());
+        String order="/v1/finance/matter/"+url.split("/")[3]+"/orders/"+bill.at("/invoice/id").asText();
+        call(post(order),"lawyer",code,Map.of("id",UUID.randomUUID(),"kind","PAY","amount",1,"component","TOTAL"),409);
+        byte[] valid=pdf(1);
+        for (byte[] bytes:List.of(new byte[]{1,2,3},valid)) {
+            var change=new org.springframework.mock.web.MockMultipartFile("change","","application/json",
+                json.writeValueAsBytes(Map.of("action","ACK","revision",0,"proof","Receipt")));
+            http.perform(multipart(path+"/evidence").file("file",bytes).file(change).with(user("recipient"))
+                .with(csrf()).header("X-Firm",code)).andExpect(status().is(bytes==valid?200:400));
+        }
+        String proof=path+"/evidence/1";
+        call(get(proof),"recipient",code,null,404);
+        assertArrayEquals(valid,http.perform(get(proof).with(user("lawyer")).header("X-Firm",code))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        assertTrue(call(get(jobs),"lawyer",code,null,200).contains(Vault.digest(valid)));
     }
 }

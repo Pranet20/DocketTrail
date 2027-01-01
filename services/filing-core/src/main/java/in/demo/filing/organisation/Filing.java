@@ -21,6 +21,7 @@ class Filing {
     record Context(UUID firm, UUID matter, String actor, long version, Team.Role role, Rules rules, String profile) {}
     static final String RELEASE = "TG-HC-WRIT-DEMO-2026-06-v1";
     private final Matters cases;
+    private final Billing billing;
     private final JdbcTemplate db;
     private final Scope scope;
     private final Team team;
@@ -28,10 +29,11 @@ class Filing {
     private final String reviewer;
     private final boolean rehearsal;
 
-    Filing(Matters cases, JdbcTemplate db, Scope scope, Team team, Vault vault,
+    Filing(Billing billing, Matters cases, JdbcTemplate db, Scope scope, Team team, Vault vault,
            @Value("${docket.reviewer:}") String reviewer,
            @Value("${docket.zero-fee-rehearsal:false}") boolean rehearsal) {
         this.cases = cases;
+        this.billing = billing;
         this.db = db;
         this.scope = scope;
         this.team = team;
@@ -357,12 +359,14 @@ class Filing {
             db.update("update packet set stage='APPROVED',advocate=?,review_note=? where id=? and matter_id=? and firm_id=?",
                 c.actor(), note(decision == null ? null : decision.note()), id, matter, c.firm());
             stage = "APPROVED";
+            billing.issue(c.firm(),matter,id,(String)p.get("manifest"));
         } else {
             if (!rehearsal || reviewer.isBlank() || !c.actor().equals(p.get("advocate")))
-                throw new IllegalStateException("Only the approving advocate can use an enabled zero-fee rehearsal");
+                throw new IllegalStateException("Only the approving advocate can use an enabled rehearsal");
             if (Set.of("QUEUED","RECEIVED","RETURNED","REGISTERED").contains(stage))
                 return Map.of("stage",stage,"id",id);
             if (!"APPROVED".equals(stage)) throw new IllegalStateException("Approval required");
+            billing.requireClear(c.firm(),matter,id);
             db.update("insert into filing_outbox(firm_id,matter_id,packet_id) values (?,?,?)", c.firm(), matter, id);
             db.update("update packet set stage='QUEUED' where firm_id=? and matter_id=? and id=?", c.firm(), matter, id);
             stage = "QUEUED";

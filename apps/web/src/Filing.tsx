@@ -1,3 +1,4 @@
+import { Finance } from "./Finance";
 import { Dispatch } from "./Dispatch";
 import { useState } from "react";
 
@@ -166,13 +167,14 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           </details>}
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
           <p>{p.receipt} {p.registration}</p>
+          {desk.role === "ADVOCATE" && p.stage !== "REVIEW" && <Finance code={code} csrf={csrf} matter={matter} packet={p.id} />}
           {desk.role === "ADVOCATE" && <>
             <button onClick={() => void run(() => api("/packets/" + p.id, undefined, undefined,
               "SIMULATION-" + p.id + ".pdf"))}>Download review PDF</button>
             {p.stage === "REVIEW" && <button disabled={!notes.trim()} onClick={() => void run(() =>
               api("/packets/" + p.id + "/approve", { note: notes }, p.digest))}>Approve reviewed revision</button>}
             {p.stage === "APPROVED" && desk.rehearsal && <button onClick={() => void run(() =>
-              api("/packets/" + p.id + "/rehearse", {}, p.digest))}>Queue zero-fee simulation</button>}
+              api("/packets/" + p.id + "/rehearse", {}, p.digest))}>Queue filing simulation</button>}
           </>}
         </article>)}
       </>}
