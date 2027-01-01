@@ -2,6 +2,10 @@
 
 A local simulation for Indian law firms to practise preparing and correcting court filings. The first workflow under development is a Telangana civil writ. The long-term goal is to trace a returned packet back to its reviewed documents, assigned corrections and replacement receipt.
 
+**Day 6 · Local English document intelligence.** Analyze synthetic PDFs, inspect page evidence, compare filing revisions, confirm a party correction and search by concept. Includes role-separated support, accounting and component top-ups.
+
+[Setup and measured results](learning/Day-6.md) · [Complete listings and line notes](learning/Day-6-source.md) · [Earlier work and outstanding validation](learning/Day-6-audit.md)
+
 **Day 5 · Exercise finance.** Approve a packet, inspect its itemised invoice, practise a payment or waiver, review a partial refund and compare the signed statement with the journal. Day 4 also gains split handoffs, proof PDFs and restricted tickets. Defaults remain zero. No live money or court connection.
 
 [Run the two-account exercise](learning/Day-5.md) · [Complete changed code and line guide](learning/Day-5-source.md)

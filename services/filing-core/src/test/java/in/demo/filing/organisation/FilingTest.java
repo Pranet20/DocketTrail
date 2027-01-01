@@ -441,4 +441,41 @@ class FilingTest {
         call(post(ai+"/"+doc+"/analyze"),"lawyer",code,null,404);
         assertFalse(call(post(ai+"/search"),"lawyer",code,query,200).contains(doc));
     }
+
+    @Test
+    void scopedPagePreview() throws Exception {
+        String path=url+"/documents/"+upload("ANNEXURE",2)+"/pages/";
+        call(get(path+"1"),"outsider",code,null,404);
+        call(get(path+"3"),"lawyer",code,null,400);
+        var result=http.perform(get(path+"2").with(user("lawyer")).header("X-Firm",code))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("image/png",result.getContentType());
+        var image=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(result.getContentAsByteArray()));
+        assertTrue(image.getHeight()<=1400 && image.getWidth()<=1400);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="TEST_AI",matches="1")
+    void lateJobAfterCorrection(@Autowired Matters cases,@Autowired Team roles,@Autowired Vault vault) throws Exception {
+        String doc=upload("PETITION",1);
+        var ai=url.replace("/filing","/intelligence");
+        LocalModel delayed=new LocalModel(json,System.getenv().getOrDefault("DOCKET_PYTHON","python3"),
+                System.getenv().getOrDefault("DOCKET_WORKER","../intelligence/worker.py")) {
+            @Override com.fasterxml.jackson.databind.JsonNode run(Object job) {
+                var result=super.run(job);
+                try {
+                    call(post(ai+"/"+doc+"/review"),"lawyer",code,
+                        Map.of("version",1,"party",0,"page",1,"decision","MANUAL","value","Human revision"),200);
+                } catch (Exception e) { throw new AssertionError(e); }
+                return result;
+            }
+        };
+        var controller=new Intelligence(cases,roles,scope,vault,delayed,db,json,tx);
+        var conflict=assertThrows(IllegalStateException.class,()->controller.analyze(code,
+            UUID.fromString(url.split("/")[3]),UUID.fromString(doc),()->"lawyer"));
+        assertTrue(conflict.getMessage().contains("Stale result"));
+        assertTrue(call(get(ai+"/review"),"lawyer",code,null,200).contains("Human revision"));
+        tx.executeWithoutResult(s->assertEquals(0,db.queryForObject("select count(*) from analysis where firm_id=?",
+            Integer.class,scope.bind(code))));
+    }
 }

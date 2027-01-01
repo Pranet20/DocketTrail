@@ -5,3 +5,5 @@ target/
 .idea/
 *.iml
 __pycache__/
+.venv/
+.attach_pid*

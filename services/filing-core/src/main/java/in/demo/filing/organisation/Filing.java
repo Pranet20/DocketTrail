@@ -268,6 +268,27 @@ class Filing {
         return download(original(row), (String) row.get("filename"));
     }
 
+    @GetMapping("/documents/{id}/pages/{number}")
+    ResponseEntity<byte[]> preview(@RequestHeader("X-Firm") String code,@PathVariable UUID matter,
+                                   @PathVariable UUID id,@PathVariable int number,Principal actor) {
+        Context c=context(code,matter,actor);
+        var row=file(c,id);
+        byte[] bytes=original(row);
+        if (number<1 || number>(int)row.get("pages")) throw new IllegalArgumentException("Page outside document");
+        try (var pdf=org.apache.pdfbox.Loader.loadPDF(bytes);var output=new java.io.ByteArrayOutputStream()) {
+            var box=pdf.getPage(number-1).getCropBox();
+            float size=Math.max(box.getWidth(),box.getHeight());
+            if (!Float.isFinite(size) || size<=0) throw new IllegalArgumentException("Invalid dimensions");
+            var image=new org.apache.pdfbox.rendering.PDFRenderer(pdf).renderImage(number-1,Math.min(2f,1400f/size));
+            javax.imageio.ImageIO.write(image,"png",output);
+            scope.log(c.firm(),c.actor(),"PREVIEW_"+number,id);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_PNG)
+                .body(output.toByteArray());
+        } catch (IOException error) {
+            throw new IllegalStateException("Preview unavailable");
+        }
+    }
+
     private String note(String value) {
         if (value == null || value.isBlank() || value.length() > 1000)
             throw new IllegalArgumentException("Record a reason of 1–1000 characters");

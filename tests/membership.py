@@ -101,6 +101,10 @@ with sync_playwright() as p:
             row = c.locator(".filing div").filter(has_text=kind + ".pdf v1")
             row.get_by_text("Add to index").click()
         if os.getenv("TEST_AI"):
+            preview = c.get_by_text("Preview pages", exact=True).first
+            preview.press("Enter")
+            c.locator(".filing img").first.wait_for()
+            c.get_by_text("Close preview", exact=True).first.press("Enter")
             c.get_by_text("Document intelligence", exact=True).click()
             c.get_by_text("Analyze document", exact=True).click()
             c.get_by_text("Apply Mira Sen to selected party").click(timeout=60000)
@@ -147,7 +151,7 @@ with sync_playwright() as p:
         owner = a.get_by_text("Your user ID").inner_text().split()[-1]
         c.get_by_text("Dispatch approved packets").click()
         c.get_by_label("Target account ID").fill(owner)
-        c.get_by_label("Instructions").fill("Review synthetic notice")
+        c.get_by_label("Instructions", exact=True).fill("Review synthetic notice")
         c.get_by_text("Assign one delivery").click()
         c.get_by_text("ELECTRONIC · ASSIGNED").wait_for()
         a.get_by_text("Refresh my inbox").click()
