@@ -2,6 +2,10 @@
 
 A local simulation for Indian law firms to practise preparing and correcting court filings. The first workflow under development is a Telangana civil writ. The long-term goal is to trace a returned packet back to its reviewed documents, assigned corrections and replacement receipt.
 
+**Day 5 · Exercise finance.** Approve a packet, inspect its itemised invoice, practise a payment or waiver, review a partial refund and compare the signed statement with the journal. Day 4 also gains split handoffs, proof PDFs and restricted tickets. Defaults remain zero. No live money or court connection.
+
+[Run the two-account exercise](learning/Day-5.md) · [Complete changed code and line guide](learning/Day-5-source.md)
+
 **Day 4 · In-app dispatch simulation.** Deliver a fixed revision, track acknowledgements, register runners, reconcile inventory and independently review process attempts. Use fictional accounts. No real courier, email or court service is performed.
 
 [Walkthrough and limitations](learning/Day-4.md) · [Complete code and line notes](learning/Day-4-source.md)
