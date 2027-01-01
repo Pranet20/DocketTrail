@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { request } from "./Firms";
 
 type Props = { code: string; csrf: string; matter?: string; packets?: { id: string; stage: string }[] };
-type Job = { id: string; kind: string; instructions: string; inventory: string; expires: string;
+type Job = { remaining:string; id: string; kind: string; instructions: string; inventory: string; expires: string;
   action: string; revision: number; recipient?: string; available?: boolean; digest: string };
-type Entry = { job: string; action: string; actor: string; proof: string; recorded: string; revision: number };
+type Entry = { evidence?:string; remaining?:string; job: string; action: string; actor: string; proof: string; recorded: string; revision: number };
 type Vendor = { subject: string; kind: string; label: string; active: boolean };
 type Reminder = { matter_id: string; id: string; returned_at: string | null };
 
@@ -12,14 +12,14 @@ function choices(j: Job, supervisor: boolean) {
   if (!supervisor) {
     if (j.kind === "ELECTRONIC") return ["ACK","BOUNCE"];
     if (j.kind === "PROCESS") return ["REPORT","FAIL"];
-    return j.action === "PICKUP" ? ["HANDOFF","RETURN"] : ["PICKUP"];
+    return ["PICKUP","PARTIAL"].includes(j.action) ? ["HANDOFF","PARTIAL","RETURN"] : ["PICKUP"];
   }
   const retry = j.available ? ["RETRY"] : [];
   switch (j.action) {
     case "ASSIGNED": case "RETRY": return ["REVOKE"];
     case "FAIL": case "BOUNCE": return [...retry,"REVOKE"];
     case "REPORT": return [...retry,"REVIEWED"];
-    case "PICKUP": return ["RECOVER"];
+    case "PARTIAL": case "PICKUP": return ["RECOVER"];
     case "HANDOFF": case "RETURN": case "RECOVER": return ["CLOSE"];
     default: return [];
   }
@@ -41,19 +41,23 @@ export function Dispatch({code,csrf,matter,packets}: Props) {
     setBusy(true);
     setMessage("");
     try {
-      if (path.endsWith("/copy")) {
+      if (path.endsWith("/copy") || path.includes("/evidence/")) {
         const result = await fetch(root+path,{headers,signal:AbortSignal.timeout(30000)});
         if (!result.ok || !result.headers.get("content-type")?.includes("application/pdf"))
           throw new Error("Copy unavailable. Refresh your inbox.");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(await result.blob());
-        a.download = "simulation.pdf";
+        a.download = path.endsWith("/copy") ? "simulation.pdf" : "proof.pdf";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href),30000);
         return;
       }
       if (body) {
-        await request(root+path,"POST",body,csrf,headers);
+        if (body instanceof FormData) {
+          const response=await fetch(root+path,{method:"POST",body,headers:{...headers,"X-CSRF-TOKEN":csrf},
+            signal:AbortSignal.timeout(90000)});
+          if (!response.ok) throw new Error("Check evidence, scanner and current job revision.");
+        } else await request(root+path,"POST",body,csrf,headers);
         if (path === route) pending.current.body = "";
       }
       const list = path.startsWith("vendors") ? "vendors" : path === "reminders" ? path : route;
@@ -117,16 +121,39 @@ export function Dispatch({code,csrf,matter,packets}: Props) {
         <h4>{j.kind} · {j.action} {j.available === false && "· Access unavailable"}</h4>
         <p>{j.id} · {j.recipient} · {j.instructions} · {j.inventory}</p>
         <p>Expires {new Date(j.expires).toLocaleString()} · Packet digest {j.digest}</p>
+        {j.kind==="PHYSICAL" && <p>Outstanding IDs · {j.remaining || "None"} · CLOSE requires the original list.</p>}
+        {!matter && <form onSubmit={e=>{
+          e.preventDefault();
+          setBusy(true);
+          void request("/v1/finance/tickets/"+j.id+"/open","POST",
+            {category:new FormData(e.currentTarget).get("category"),revision:j.revision},csrf,headers)
+            .then(()=>setMessage("Ticket opened.")).catch(()=>setMessage("Check ticket or assignment status."))
+            .finally(()=>setBusy(false));
+        }}>
+          <label>Issue category<select name="category"><option>ACCESS</option><option>INVENTORY</option><option>DELIVERY</option></select></label>
+          <button>Open support ticket</button>
+        </form>}
         {!matter && <button onClick={() => void run(j.id+"/copy")}>Download assigned PDF</button>}
         {history.filter(h => h.job === j.id).map(h => <p key={h.revision}>
-          {h.recorded} · {h.actor} · {h.action} · {h.proof}</p>)}
+          {h.recorded} · {h.actor} · {h.action} · {h.proof} · {h.remaining}
+          {h.evidence && <button onClick={()=>void run(j.id+"/evidence/"+h.revision)}>Download proof {h.revision}</button>}</p>)}
         {!!choices(j,!!matter).length && <form onSubmit={e => {
           e.preventDefault();
-          void run(j.id+"/events",{...Object.fromEntries(new FormData(e.currentTarget)),revision:j.revision});
+          const fields=new FormData(e.currentTarget);
+          const file=fields.get("file");
+          fields.delete("file");
+          const change={...Object.fromEntries(fields),revision:j.revision};
+          if (file instanceof File && file.name) {
+            const body=new FormData();
+            body.append("file",file);
+            body.append("change",new Blob([JSON.stringify(change)],{type:"application/json"}));
+            void run(j.id+"/evidence",body);
+          } else void run(j.id+"/events",change);
         }}>
           <label>Operation<select name="action">{choices(j,!!matter).map(a => <option key={a}>{a}</option>)}</select></label>
           <label>Proof reference or reason<input name="proof" required maxLength={300} /></label>
           {j.kind === "PHYSICAL" && <label>Verified item IDs<input name="inventory" /></label>}
+          <label>Optional searchable proof PDF · 1 MB maximum<input type="file" name="file" accept=".pdf" /></label>
           <button>Record action</button>
         </form>}
       </section>)}
