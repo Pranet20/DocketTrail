@@ -39,6 +39,15 @@ with sync_playwright() as p:
     a.get_by_text("Saved.").wait_for()
     for page in [a, c]:
         page.get_by_label("Firm code").fill(firm)
+    a.get_by_text("Delivery inbox, reminders and vendors").click()
+    a.get_by_text("Vendor administration").click()
+    a.get_by_label("Vendor account ID").fill(uid)
+    a.get_by_label("Vendor name").fill("Test courier")
+    a.get_by_text("Add vendor", exact=True).click()
+    a.get_by_text("Disable vendor", exact=True).click()
+    a.get_by_text("Test courier").filter(has_text="Disabled").wait_for()
+    assert a.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    print("Vendor add and disable OK")
     if os.getenv("TEST_FILING"):
         a.get_by_label("Role").select_option("ADVOCATE")
     a.get_by_label("Recipient user ID").fill(uid)

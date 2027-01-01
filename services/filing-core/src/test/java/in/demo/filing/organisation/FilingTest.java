@@ -57,13 +57,14 @@ class FilingTest {
     }
 
     private String url;
+    private String client;
 
     @org.junit.jupiter.api.BeforeEach
     void setup() throws Exception {
         firm(code);
         String grant = id(call(post(team), "owner", code, Map.of("user","lawyer","role","ADVOCATE"), 200));
         call(post(team + "/" + grant + "/accept"), "lawyer", code, null, 200);
-        String client = id(call(post(clients), "owner", code, Map.of("name","Demo"), 201));
+        client = id(call(post(clients), "owner", code, Map.of("name","Demo"), 201));
         String matter = id(call(post(cases), "owner", code, Map.of("clientId",client,"title","Synthetic writ",
             "profileId","telangana-writ-demo","filingType","NEW","parties",List.of(Map.of("name","Demo"))), 201));
         call(post(cases + "/" + matter + "/assignments"), "owner", code, Map.of("user","lawyer"), 200);
@@ -152,10 +153,14 @@ class FilingTest {
         call(post(registry),"registry",code,Map.of("action","RETURN","page",12),400);
         call(post(registry),"registry",code,Map.of("action","RETURN","page",12,"note","Clarify exhibit"),200);
         call(post(base),"owner",code,Map.of("order",build.get("order"),"resolution","No changes"),409);
+        String reminders = call(get("/v1/dispatch/reminders"),"lawyer",code,null,200);
+        assertEquals(1,json.readTree(reminders).size());
+        assertFalse(reminders.contains("Clarify exhibit"));
         String replacement = upload("PETITION",10);
         String second = call(post(base),"owner",code,Map.of("order",List.of(replacement,affidavit,exhibit),
             "resolution","Added explanatory page"),201);
         assertTrue(second.contains("pp. 13-13"));
+        assertEquals("[]",call(get("/v1/dispatch/reminders"),"lawyer",code,null,200));
         String revised = base + "/" + id(second);
         String next = json.readTree(second).get("digest").toString();
         call(post(revised+"/approve").header("If-Match",tag),"lawyer",code,review,412);
@@ -165,6 +170,13 @@ class FilingTest {
         var register = Map.of("action","REGISTER");
         String result = call(post(revised+"/registry"),"registry",code,register,200);
         assertTrue(result.contains("SIM-REG-"));
+        var child = new HashMap<String,Object>(Map.of("clientId",client,"title","Follow-up",
+            "profileId","telangana-writ-demo","filingType","SUBSEQUENT","parties",List.of(Map.of("name","Demo"))));
+        child.put("parentRef","unknown");
+        call(post(cases),"owner",code,child,400);
+        child.put("parentRef",json.readTree(result).get("registration").asText());
+        String childId = id(call(post(cases),"owner",code,child,201));
+        assertTrue(call(get(cases+"/"+childId+"/filing"),"owner",code,null,200).contains("FOLLOWUP"));
         assertEquals(result,call(post(revised+"/registry"),"registry",code,register,200));
         assertTrue(call(get(url),"owner",code,null,200).contains("\"previous\":\"" + id(first)));
     }
@@ -202,5 +214,152 @@ class FilingTest {
         call(post(path+"/approve").header("If-Match",tag),"lawyer",code,Map.of("note","Reviewed"),200);
         upload("ANNEXURE",2);
         call(post(path+"/rehearse").header("If-Match",tag),"lawyer",code,null,412);
+    }
+
+    final String dispatch = "/v1/dispatch/";
+    String jobs;
+    String packet;
+
+    void approvePacket() throws Exception {
+        jobs = dispatch + "matter/" + url.split("/")[3];
+        var build = Map.of("order",List.of(upload("PETITION",1),upload("AFFIDAVIT",1),upload("ANNEXURE",1)));
+        String first = call(post(url+"/packets"),"owner",code,build,201);
+        packet = id(first);
+        call(post(url+"/packets/"+packet+"/approve").header("If-Match",json.readTree(first).get("digest").toString()),
+            "lawyer",code,Map.of("note","Checked synthetic packet"),200);
+    }
+
+    String assign(String kind, String user) throws Exception {
+        String key = UUID.randomUUID().toString();
+        var job = Map.of("packet",packet,"id",key,"kind",kind,"recipient",user,"instructions","Desk A",
+            "inventory",kind.equals("PHYSICAL") ? "A,B" : "");
+        call(post(jobs),"owner",code,job,404);
+        for (int i=0;i<2;i++) assertEquals(key,id(call(post(jobs),"lawyer",code,job,200)));
+        return dispatch + key;
+    }
+
+    void step(String path, String actor, int rev, String action, String items, int status) throws Exception {
+        call(post(path+"/events"),actor,code,Map.of("action",action,"revision",rev,"proof","REF-"+rev,
+            "inventory",items),status);
+    }
+
+    @Test
+    void delivery() throws Exception {
+        approvePacket();
+        for (String user : List.of("alice","bob","carol")) {
+            String link = assign("ELECTRONIC",user);
+            call(get(link+"/copy"),"intruder",code,null,404);
+            call(get(link+"/copy"),user,code+"x",null,404);
+            var copy = http.perform(get(link+"/copy").with(user(user)).header("X-Firm",code))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            String inbox = call(get(dispatch+"inbox"),user,code,null,200);
+            assertArrayEquals(http.perform(get(url+"/packets/"+packet).with(user("lawyer")).header("X-Firm",code))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray(),copy);
+            assertFalse(inbox.contains(packet));
+            step(link,user,0,user.equals("carol")?"BOUNCE":"ACK","",200);
+            call(get(link+"/copy"),user,code,null,404);
+        }
+        var rows = json.readTree(call(get(jobs),"lawyer",code,null,200)).get("jobs");
+        assertEquals(3,rows.size());
+        assertEquals(2,rows.findValuesAsText("action").stream().filter("ACK"::equals).count());
+        String path = dispatch+rows.findParents("action").stream()
+            .filter(n -> n.get("action").asText().equals("BOUNCE")).findFirst().orElseThrow().get("id").asText();
+        step(path,"lawyer",1,"RETRY","",200);
+        step(path,"lawyer",1,"REVOKE","",409);
+        step(path,"lawyer",2,"REVOKE","",200);
+        call(get(path+"/copy"),"carol",code,null,404);
+    }
+
+    @Test
+    void custody() throws Exception {
+        approvePacket();
+        var vendor = Map.of("subject","runner","kind","PHYSICAL","label","Local courier");
+        call(post(dispatch+"vendors/add"),"runner",code,vendor,404);
+        call(post(dispatch+"vendors/add"),"owner",code,vendor,200);
+        String path = assign("PHYSICAL","runner");
+        call(put(url.replace("/filing","")),"owner",code,Map.of("version",1,"status","CLOSED"),409);
+        step(path,"runner",0,"PICKUP","A",409);
+        step(path,"runner",0,"PICKUP","B,A",200);
+        step(path,"lawyer",1,"CLOSE","A,B",409);
+        step(path,"runner",1,"HANDOFF","A,B",200);
+        step(path,"lawyer",2,"CLOSE","A",409);
+        step(path,"lawyer",2,"CLOSE","A,B",200);
+        String other = assign("PHYSICAL","runner");
+        step(other,"runner",0,"PICKUP","A,B",200);
+        call(post(dispatch+"vendors/disable"),"owner",code,vendor,200);
+        call(get(other+"/copy"),"runner",code,null,404);
+        step(other,"runner",1,"HANDOFF","A,B",404);
+        step(other,"lawyer",1,"RECOVER","A,B",200);
+        step(other,"lawyer",2,"CLOSE","A,B",200);
+    }
+
+    @Test
+    void attempts() throws Exception {
+        approvePacket();
+        call(post(dispatch+"vendors/add"),"owner",code,Map.of("subject","agent","kind","PROCESS","label","Agent"),200);
+        String path = assign("PROCESS","agent");
+        step(path,"agent",0,"FAIL","",200);
+        step(path,"lawyer",1,"RETRY","",200);
+        step(path,"agent",2,"FAIL","",200);
+        step(path,"lawyer",3,"RETRY","",200);
+        step(path,"agent",4,"REPORT","",200);
+        call(post(path+"/events"),"lawyer",code,Map.of("revision",5,"action","REVIEWED","proof"," "),400);
+        step(path,"agent",5,"REVIEWED","",404);
+        step(path,"lawyer",5,"REVIEWED","",200);
+        assertEquals(List.of("ASSIGNED","FAIL","RETRY","FAIL","RETRY","REPORT","REVIEWED"),
+            json.readTree(call(get(jobs),"lawyer",code,null,200)).get("history").findValuesAsText("action"));
+    }
+
+    @Test
+    void profileAndTimeline() throws Exception {
+        approvePacket();
+        var input = Map.of("profile","telangana-writ-demo","extra",true,"source","Synthetic exercise B");
+        String rule = url+"/rules/"+id(call(post(url+"/rules"),"owner",code,input,200));
+        call(post(url+"/rules"),"owner",code,input,409);
+        call(post(rule+"/publish"),"owner",code,null,404);
+        call(post(rule+"/publish"),"lawyer",code,null,200);
+        String desk = call(get(url),"lawyer",code,null,200);
+        assertTrue(desk.contains("SUPERSEDED") && desk.contains("VAKALATNAMA"));
+        var note = Map.of("kind","HEARING","date","2027-01-04","reference","Synthetic schedule");
+        call(post(url+"/notes"),"outsider",code,note,404);
+        call(post(url+"/notes"),"owner",code,note,200);
+        assertTrue(call(get(url),"lawyer",code,null,200).contains("Synthetic schedule"));
+        String district = id(call(post(cases),"owner",code,Map.of("clientId",client,"title","Suit",
+            "profileId","district-civil-demo","filingType","NEW","parties",List.of(Map.of("name","Demo"))),201));
+        url = cases+"/"+district+"/filing";
+        call(post(url+"/packets"),"owner",code,Map.of("order",List.of(upload("PETITION",1),upload("ANNEXURE",1))),201);
+    }
+
+    @Test
+    void expiryAndCompetingUpdates() throws Exception {
+        approvePacket();
+        UUID expired = UUID.randomUUID();
+        tx.executeWithoutResult(status -> {
+            UUID tenant = scope.bind(code);
+            db.update("""
+                insert into dispatch(firm_id,id,matter_id,packet_id,kind,recipient,issuer,instructions,inventory,expires)
+                values (?,?,?,?,'ELECTRONIC','guest','lawyer','Synthetic','','2000-01-01')
+                """,tenant,expired,UUID.fromString(url.split("/")[3]),UUID.fromString(packet));
+            db.update("insert into dispatch_event(firm_id,job,revision,actor,action,proof) values (?,?,0,'lawyer','ASSIGNED','ref')",
+                tenant,expired);
+        });
+        call(get(dispatch+expired+"/copy"),"guest",code,null,404);
+        assertEquals("[]",call(get(dispatch+"inbox"),"guest",code,null,200));
+        step(dispatch+expired,"guest",0,"ACK","",404);
+        String path = assign("ELECTRONIC","guest");
+        firm(code+"b");
+        call(get(path+"/copy"),"guest",code+"b",null,404);
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.Callable<Integer> revoke = () -> {
+            gate.await(5,java.util.concurrent.TimeUnit.SECONDS);
+            return http.perform(post(path+"/events").with(user("lawyer")).with(csrf()).header("X-Firm",code)
+                .contentType("application/json").content(json.writeValueAsBytes(Map.of("revision",0,"action","REVOKE","proof","ref"))))
+                .andReturn().getResponse().getStatus();
+        };
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(revoke);
+            var second = workers.submit(revoke);
+            assertEquals(Set.of(200,409),Set.of(first.get(),second.get()));
+        }
     }
 }

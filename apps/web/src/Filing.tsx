@@ -1,10 +1,14 @@
+import { Dispatch } from "./Dispatch";
 import { useState } from "react";
 
 type DocumentRow = { id: string; filename: string; kind: string; state: string; revision: number;
   pages: number; searchable: boolean; digest: string; author: string; received: number; total: number };
 type Packet = { id: string; stage: string; digest: string; manifest: string; previous?: string;
   defect?: string; defect_page?: number; resolution?: string; receipt?: string; registration?: string };
-type Desk = { documents: DocumentRow[]; packets: Packet[]; role: string; rehearsal: boolean; release: string };
+type Desk = { profile: string; checklist: string[];
+  notes: {kind: string; event_date: string; actor: string; reference: string}[];
+  rules: {id: string; source: string; extra: boolean; published?: string; retired?: string}[];
+  documents: DocumentRow[]; packets: Packet[]; role: string; rehearsal: boolean; release: string };
 type Props = { actor: string; code: string; csrf: string; matter: string };
 
 export function Filing({ actor, code, csrf, matter }: Props) {
@@ -71,7 +75,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
 
   return <details className="filing">
     <summary>Documents and filing</summary>
-    <p>Telangana civil writ simulation · No court connection</p>
+    <p>Provisional exercise · No court connection</p>
     <fieldset disabled={busy}>
       <form onSubmit={e => {
         e.preventDefault();
@@ -94,6 +98,36 @@ export function Filing({ actor, code, csrf, matter }: Props) {
       </form>
       {desk && <>
         <p>{desk.release} · {desk.role}</p>
+        <details><summary>Exercise rules and manual timeline</summary>
+          <p>Profile-wide changes apply immediately to all unsent matters in this firm and require fresh review.</p>
+          {desk.role === "OWNER" && <form onSubmit={e => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            void run(() => api("/rules",{profile:desk.profile,source:data.get("source"),extra:data.has("extra")}));
+          }}>
+            <label>Provisional rule source<input required name="source" maxLength={300} /></label>
+            <label><input type="checkbox" name="extra" /> Require Vakalatnama in this exercise</label>
+            <button>Propose change</button>
+          </form>}
+          {desk.rules.map(r => <p key={r.id}>{r.source} · {r.extra ? "Extra document" : "Base checklist"} ·
+            {r.retired ? "Archived" : r.published ?? "Pending"}
+            {!r.published && desk.role === "ADVOCATE" && <>
+              <button onClick={() => void run(() => api("/rules/"+r.id+"/publish",{}))}>Publish for firm</button>
+              <button onClick={() => void run(() => api("/rules/"+r.id+"/reject",{}))}>Reject proposal</button>
+            </>}
+          </p>)}
+          <form onSubmit={e => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.currentTarget));
+            void run(() => api("/notes",data));
+          }}>
+            <label>Record type<select name="kind"><option>HEARING</option><option>ORDER</option></select></label>
+            <label>Event date<input required name="date" type="date" /></label>
+            <label>Manual reference<input required name="reference" maxLength={300} /></label>
+            <button>Record manual event</button>
+          </form>
+          {desk.notes.map((n,i) => <p key={i}>{n.event_date} · {n.kind} · {n.reference} · {n.actor}</p>)}
+        </details>
         {desk.documents.map(d => <div key={d.id}>
           <p>{d.filename} v{d.revision} · {d.kind} · {d.state} · {d.received}/{d.total} bytes</p>
           {d.state === "READY" && <>
@@ -112,7 +146,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           }}>Move up</button>
           <button onClick={() => setOrder(order.filter(x => x.id !== d.id))}>Remove</button>
         </li>)}</ol>
-        <p>Include a petition, affidavit and annexure. Check signature evidence, typography, accessibility,
+        <p>Include {desk.checklist.join(", ")}. Check signature evidence, typography, accessibility,
           handwriting, attachments and respondent notices manually.</p>
         <label>Review evidence or correction explanation
           <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} />
@@ -121,11 +155,15 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           await api("/packets", { order: order.map(x => x.id), resolution: notes });
           setNotes("");
         })}>Assemble review PDF</button>
+        {desk.role === "ADVOCATE" && <Dispatch code={code} csrf={csrf} matter={matter} packets={desk.packets} />}
         {desk.packets.map(p => <article key={p.id}>
           <h4>{p.stage} · Simulation</h4>
           <p>Packet {p.id} · Matter {matter}</p>
           <pre>{p.manifest}</pre>
-          {p.previous && <p>Replaces {p.previous} · {p.resolution}</p>}
+          {p.previous && <details><summary>Replaces {p.previous} · {p.resolution}</summary>
+            <p>Prior index and page ranges</p>
+            <pre>{desk.packets.find(x => x.id === p.previous)?.manifest}</pre>
+          </details>}
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
           <p>{p.receipt} {p.registration}</p>
           {desk.role === "ADVOCATE" && <>

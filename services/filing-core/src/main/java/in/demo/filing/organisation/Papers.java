@@ -35,7 +35,7 @@ final class Papers {
         }
     }
 
-    static byte[] assemble(List<Part> parts) {
+    static byte[] assemble(List<Part> parts, String title) {
         try (var result = new PDDocument(); var output = new ByteArrayOutputStream()) {
             var index = new PDPage(PDRectangle.A4);
             result.addPage(index);
@@ -46,7 +46,7 @@ final class Papers {
                 pen.beginText();
                 pen.setFont(font, 14);
                 pen.newLineAtOffset(40, 790);
-                pen.showText("SIMULATION ONLY - Telangana High Court - Civil writ");
+                pen.showText("SIMULATION ONLY - " + title);
                 pen.setFont(font, 10);
                 pen.newLineAtOffset(0, -28);
                 pen.showText("Master index / Preparation copy / No court submission or signature");
