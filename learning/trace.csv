@@ -33,7 +33,7 @@ P31,3,Compare revisions and re-present,BR-15A/B I14 / 8 h,Show changed pages and
 P32,3,Registration and team timeline,BR-16A/B I14 / 5 h,Two identical decisions yield one simulated registration. Late events cannot reverse it.,Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 P33,9,Unknown receipt recovery,BR-13A/B I17 / 7 h,Drop a reply after receipt. Recover by lookup only. Requeue same reference only after confirmed absence.,Open,—,Unverified
 P34,9,Quarantine and authorised replay,BR-25A/B I18 / 6 h,After five failed deliveries isolate the event. Replay leaves a single effect.,Open,—,Unverified
-P35,8,"Health, redacted logs and recovery drill",BR-25A/B Added / 6 h,Crash after commit. Recover without duplicates or sensitive log markers.,Open,—,Unverified
+P35,8,"Health, redacted logs and recovery drill",BR-25A/B Added / 6 h,Crash after commit. Recover without duplicates or sensitive log markers.,Partial,"PortalTest, readiness and tests/recovery.sh",Day-8.md and platform.yml. Scope and deployment limits documented.
 P36,9,Run core journeys and isolation tests,BR-15A/B Added / 10 h,Repeat the correction demo from a clean checkout. Include denied direct requests and keyboard checks at 200% zoom.,Open,—,Unverified
 P37,6,Held-out OCR and classification baseline,BR-07A/B I19 / 14 h,Keep test templates separate from tuning. Report OCR error and class metrics by slice.,Partial,"V7, Intelligence.java, LocalModel.java, Intelligence.tsx, worker.py","FilingTest, evaluate.py, holdout.py. Synthetic English evaluation only, see Day-6.md."
 P38,6,Evidence-linked party suggestions,BR-07A/B I20 / 10 h,Show page and confidence. Disable unreliable slices. Only human confirmation changes data.,Partial,"V7, Intelligence.java, LocalModel.java, Intelligence.tsx, worker.py","FilingTest, evaluate.py, holdout.py. Synthetic English evaluation only, see Day-6.md."
@@ -49,13 +49,13 @@ P47,5,Partial refunds and reservations,BR-21A/B Added / 10 h,Two ₹400 requests
 P48,5,Accountant view and component reports,BR-11A/B Added / 6 h,Reconcile totals without showing affidavit content.,Partial,"V5, V6, V8, Finance.java and Finance.tsx",FinanceTest.limitedRolesAndTopUp and FilingTest.fullJourney. Manual simulation.
 P49,5,Return causes and turnaround dashboard,BR-15A/B Added / 8 h,Median correction time uses linked attempts. Open returns remain separately counted.,Partial,"V5, V6, V8, Finance.java and Finance.tsx",FinanceTest.limitedRolesAndTopUp and FilingTest.fullJourney. Manual simulation.
 P50,5,Support tickets and restricted diagnostics,BR-25A/B Added / 5 h,Support sees job reference and redacted error only.,Partial,"V5, V6, V8, Finance.java and Finance.tsx",FinanceTest.limitedRolesAndTopUp and FilingTest.fullJourney. Manual simulation.
-P51,8,Kafka relay and replay comparison,BR-25A/B I15 / 10 h,Compare polling and broker under identical load. Crash after publish yields one effect.,Open,—,Unverified
-P52,8,Terraform staging and cost ceiling,BR-25A/B I28 / 14 h,Review cost before provisioning. Database stays private. Demonstrate safe teardown.,Open,—,Unverified
-P53,8,Trace HTTP and async dispatch,BR-12A/B I29 / 7 h,Follow one reference across dispatch without names or document text.,Open,—,Unverified
+P51,8,Kafka relay and replay comparison,BR-25A/B I15 / 10 h,Compare polling and broker under identical load. Crash after publish yields one effect.,Partial,Kafka relay and drill.py,Day-8.md and platform.yml. Scope and deployment limits documented.
+P52,8,Terraform staging and cost ceiling,BR-25A/B I28 / 14 h,Review cost before provisioning. Database stays private. Demonstrate safe teardown.,Partial,infra/aws,Day-8.md and platform.yml. Scope and deployment limits documented.
+P53,8,Trace HTTP and async dispatch,BR-12A/B I29 / 7 h,Follow one reference across dispatch without names or document text.,Partial,TraceFilter and V11,Day-8.md and platform.yml. Scope and deployment limits documented.
 P54,9,Load balancing and k6 benchmark,BR-25A/B I30 / 8 h,Compare one and two replicas. Lose one worker and reconcile every receipt.,Open,—,Unverified
-P55,8,Canary rollback exercise,BR-25A/B I31 / 8 h,A seeded regression restores previous digest without destructive schema rollback.,Open,—,Unverified
+P55,8,Canary rollback exercise,BR-25A/B I31 / 8 h,A seeded regression restores previous digest without destructive schema rollback.,Partial,release.sh and rollback.sh,Day-8.md and platform.yml. Scope and deployment limits documented.
 P56,9,Point-in-time restore and purge drill,BR-25A/B I32 / 10 h,"Record recovery time and data loss. Reconcile grants, receipts and deletion records.",Open,—,Unverified
-P57,8,Kubernetes scaling lab,BR-25A/B I33 / 8 h,Record replica growth and drain with comparable workload. No production cluster required.,Open,—,Unverified
+P57,8,Kubernetes scaling lab,BR-25A/B I33 / 8 h,Record replica growth and drain with comparable workload. No production cluster required.,Partial,core.yaml and cluster.sh,Day-8.md and platform.yml. Scope and deployment limits documented.
 P58,9,Paired usability pilot,BR-15A/B I34 / 12 h,"Record ten paired tasks, order, time, errors and critical misses separately.",Open,—,Unverified
 P59,9,Incident response exercise,BR-25A/B I35 / 7 h,Isolate a seeded exposure and verify recovery. No unresolved critical findings.,Open,—,Unverified
 P60,10,Release evidence and reproducible demo,BR-16A/B I36 / 8 h,"Link test results, diagrams and known limitations. Label all simulations.",Open,—,Unverified
@@ -66,7 +66,7 @@ P64,4,Attempt history and evidence review,BR-20A/B Added / 9 h,Preserve failed a
 P65,7,Department and portfolio grants,BR-03A/B Added / 12 h,A department cannot list another department’s restricted matters.,Partial,"Portal.java, Notices.java, V9, Portal.tsx and Filing.tsx",PortalTest and tests/membership.py. See Day-7.md for manual gaps.
 P66,7,Separate guided demo intake,BR-05A/B Added / 12 h,No advocate powers inherited. Unverified eligibility pauses the flow.,Partial,"Portal.java, Notices.java, V9, Portal.tsx and Filing.tsx",PortalTest and tests/membership.py. See Day-7.md for manual gaps.
 P67,3,Manual order and hearing log,BR-16A/B Added / 6 h,Only assigned users can record an order. Keep it distinct from a simulated registration.,Partial,"V4, Matters, Filing, Cases.tsx and Filing.tsx",FilingTest fullJourney and profileAndTimeline. Immediate demo rules and assigned registered parents only.
-P68,8,"Gateway, caching and service extraction lab",BR-25A/B Added / 14 h,Benchmark isolation and latency before an extraction decision. Reject stale grants.,Open,—,Unverified
+P68,8,"Gateway, caching and service extraction lab",BR-25A/B Added / 14 h,Benchmark isolation and latency before an extraction decision. Reject stale grants.,Partial,Nginx gateway and relay service,Day-8.md and platform.yml. Scope and deployment limits documented.
 I01,1,Interview filing teams,DISC T01 after ,Three advocates and two clerks describe correction handoffs,Open,—,Unverified
 I02,9,Review Telangana clauses,RULE T02 after I01,Each sample rule has clause date scope and reviewer,Open,—,Unverified
 I03,7,Prototype review queue,UX T03 after I01,Keyboard user reaches defect and returns to source,Partial,"Portal.java, Notices.java, V9, Portal.tsx and Filing.tsx",Manifest source jump implemented. Timed keyboard study outstanding.
@@ -81,7 +81,7 @@ I11,3,Approve snapshot,F04 T11 after I10,Version change returns 412 and preserve
 I12,5,Quote and export,F05 T12 after I11,Mock INR total reconciles and export bears simulation label,Partial,"V5, Billing.java, Finance.java and Finance.tsx","FinanceTest, FilingTest, tests/membership.py and Day-5.md. Manual exercise only. API parity separate."
 I13,3,Dispatch to simulator,F05 T13 after I12,Concurrent clicks produce one attempt,Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 I14,3,Return and correct,F06 T14 after I13,A linked revision can register without changing old receipt,Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
-I15,8,Relay through Kafka,EVT T15 after I14,Crash after publish causes no duplicate effect,Open,—,Unverified
+I15,8,Relay through Kafka,EVT T15 after I14,Crash after publish causes no duplicate effect,Partial,Kafka relay and drill.py,Day-8.md and platform.yml. Scope and deployment limits documented.
 I16,5,Reconcile fees and waivers,PAY T16 after I15,Repeated callback credits once and declined waiver permits new quote,Partial,"V5, Billing.java, Finance.java and Finance.tsx","FinanceTest, FilingTest, tests/membership.py and Day-5.md. Manual exercise only. API parity separate."
 I17,9,Resolve unknown outcomes,REC T17 after I15,Lost response is recovered by lookup with one receipt,Open,—,Unverified
 I18,9,Replay isolated events,OPS T18 after I15,Poison event is quarantined after five attempts and audited on replay,Open,—,Unverified
@@ -94,12 +94,12 @@ I24,3,Support follow-up filings,F01 T24 after I23,Parent reference is mandatory 
 I25,7,Localise UI,UX T25 after I03 I14,Telugu controls do not clip at 200 percent zoom,Partial,"Portal.java, Notices.java, V9, Portal.tsx and Filing.tsx",PortalTest and tests/membership.py. See Day-7.md for manual gaps.
 I26,7,Scope client confirmations,CLIENT T26 after I05 I14,Only shared revision is visible and revocation denies access,Implemented,"Portal.java, Notices.java, V9, Portal.tsx and Filing.tsx",PortalTest and tests/membership.py. See Day-7.md for manual gaps.
 I27,4,Add correction reminders,OPS T27 after I14,Repeated event creates one reminder and no sensitive message text,Partial,"V4, Dispatch.java, Dispatch.tsx","FilingTest and Day-4.md. Local inbox, proof references and whole inventory only."
-I28,8,Provision isolated staging,DEP T28 after I16 I17 I22,Reviewed plan exposes no database and teardown retains protected data,Open,—,Unverified
-I29,8,Trace dispatch,OBS T29 after I28,One trace spans HTTP and queue with no raw document content,Open,—,Unverified
+I28,8,Provision isolated staging,DEP T28 after I16 I17 I22,Reviewed plan exposes no database and teardown retains protected data,Partial,infra/aws,Day-8.md and platform.yml. Scope and deployment limits documented.
+I29,8,Trace dispatch,OBS T29 after I28,One trace spans HTTP and queue with no raw document content,Partial,TraceFilter and V11,Day-8.md and platform.yml. Scope and deployment limits documented.
 I30,9,Compare load balanced replicas,PERF T30 after I29,Run documented k6 mix and reconcile all receipts after task loss,Open,—,Unverified
-I31,8,Exercise canary rollback,DEP T31 after I29,Regression restores earlier digest without destructive migration,Open,—,Unverified
+I31,8,Exercise canary rollback,DEP T31 after I29,Regression restores earlier digest without destructive migration,Partial,release.sh and rollback.sh,Day-8.md and platform.yml. Scope and deployment limits documented.
 I32,9,Restore and purge,DR T32 after I28,Measure RPO and RTO and confirm expired data remains absent,Open,—,Unverified
-I33,8,Run Kubernetes lab,SCALE T33 after I30,Replica growth and drain are recorded under repeatable load,Open,—,Unverified
+I33,8,Run Kubernetes lab,SCALE T33 after I30,Replica growth and drain are recorded under repeatable load,Partial,core.yaml and cluster.sh,Day-8.md and platform.yml. Scope and deployment limits documented.
 I34,9,Conduct usability pilot,UX T34 after I24 I25 I26 I27,Record ten paired results and all critical misses,Open,—,Unverified
 I35,9,Run incident exercise,SEC T35 after I31 I32,Isolation and recovery evidence reviewed with no critical issue open,Open,—,Unverified
 I36,10,Publish demo report,RELEASE T36 after I18 I33 I34 I35,Attach reproducible evidence and clearly identify all simulations,Open,—,Unverified
@@ -165,11 +165,11 @@ createMatter,2,createMatter,OpenAPI.yaml,"Verify request, response and rejection
 listMatters,2,listMatters,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"PgFirms, Team, Matters, Scope, V1/V2, Cases and checks.yml","Day-2.md, MatterTest, FirmTest, TeamTest and tests/membership.py"
 requestUpload,2,requestUpload,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 finishUpload,2,finishUpload,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
-readJob,2,readJob,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+readJob,2,readJob,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,References.java and V12,FilingTest.fullJourney. Existing session and X-Firm conventions apply. See Day-8.md.
 createBundle,2,createBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 readBundle,2,readBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 checkBundle,3,checkBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
-resolveFinding,3,resolveFinding,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+resolveFinding,3,resolveFinding,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,References.java and V12,FilingTest.fullJourney. Existing session and X-Firm conventions apply. See Day-8.md.
 approveBundle,3,approveBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 exportBundle,3,exportBundle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 quote,5,quote,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V5, Billing.java, Finance.java and Finance.tsx","FinanceTest, FilingTest, tests/membership.py and Day-5.md. Manual exercise only. API parity separate."
@@ -178,7 +178,7 @@ submitFiling,3,submitFiling,OpenAPI.yaml,"Verify request, response and rejection
 timeline,3,timeline,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 revise,3,revise,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 receive,3,receive,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
-lookupReference,3,lookupReference,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Open,—,Unverified
+lookupReference,3,lookupReference,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,References.java and V12,FilingTest.fullJourney. Existing session and X-Firm conventions apply. See Day-8.md.
 decide,3,decide,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V3, Filing, Vault, Papers, Filing.tsx and Registry.tsx",FilingTest and Day-3.md. Demo scope only. Route compatibility separate.
 settle,5,settle,OpenAPI.yaml,"Verify request, response and rejection against baseline schema",Partial,"V5, Billing.java, Finance.java and Finance.tsx","FinanceTest, FilingTest, tests/membership.py and Day-5.md. Manual exercise only. API parity separate."
 L1,9,Rule 3.4,Practitioner review,Keep 25 MB per file and 100 MB total as demo intake quotas only. Verify units and portal behaviour. Test a 22 MB input and hold or split its export.,Open,—,Unverified
