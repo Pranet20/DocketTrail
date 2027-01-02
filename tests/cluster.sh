@@ -22,6 +22,6 @@ for target in 2 3 2; do
   k get deployment core
   [[ $(k get deployment core -o jsonpath='{.status.readyReplicas}') == "$target" ]]
   for i in {1..10}; do
-    k get --raw /api/v1/namespaces/docket-lab/services/http:core:8080/proxy/v1/system/status | grep -q SIMULATION
+    k get --raw /api/v1/namespaces/docket-lab/services/http:core:http/proxy/v1/system/status | grep -q SIMULATION
   done
 done

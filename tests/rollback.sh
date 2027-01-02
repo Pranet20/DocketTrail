@@ -16,4 +16,4 @@ chmod +x "$tmp/kubectl"
 if PATH="$tmp:$PATH" bash infra/k8s/release.sh "$candidate"; then exit 1; fi
 grep -q "deployment/core core=$candidate" "$LOG"
 grep -q "deployment/core core=$PREVIOUS" "$LOG"
-grep -q "services/http:core:8080" "$LOG"
+grep -q "services/http:core:http" "$LOG"
