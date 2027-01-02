@@ -20,3 +20,8 @@ select { max-width: 100%; font: inherit; }
 .filing textarea { box-sizing: border-box; width: 100%; min-height: 5rem; }
 .filing button { margin: .25rem; padding: .45rem .65rem; }
 .filing article { border-top: 1px solid #b7ccd4; }
+.portal { margin: 1rem 0; overflow-wrap: anywhere; }
+.portal summary { color: #08695f; cursor: pointer; font-weight: bold; }
+.portal textarea { box-sizing: border-box; width: 100%; font: inherit; }
+.portal button { max-width: 100%; margin-block: .25rem; overflow-wrap: anywhere; }
+.portal :focus-visible, summary:focus-visible { outline: 3px solid #bd6000; outline-offset: 2px; }

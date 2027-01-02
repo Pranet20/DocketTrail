@@ -22,7 +22,11 @@ class LocalModel {
         this.script=script;
     }
 
+    @Value("${docket.ai-enabled:true}")
+    boolean enabled=true;
+
     JsonNode run(Object input) {
+        if (!enabled) throw new IllegalStateException("Analysis paused. Use manual review.");
         if (!slots.tryAcquire()) throw new IllegalStateException("Analysis busy. Manual review remains available.");
         Process child=null;
         try {
