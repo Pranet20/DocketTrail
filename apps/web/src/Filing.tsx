@@ -8,7 +8,7 @@ type DocumentRow = { id: string; filename: string; kind: string; state: string; 
   pages: number; searchable: boolean; digest: string; author: string; received: number; total: number };
 type Packet = { id: string; stage: string; digest: string; manifest: string; previous?: string;
   defect?: string; defect_page?: number; resolution?: string; receipt?: string; registration?: string };
-type Desk = { findings:{packet_id:string;ordinal:number;category:string;page:number;reason:string;assignee:string}[];
+type Desk = { findings:{packet_id:string;ordinal:number;response?:string;category:string;page:number;reason:string;assignee:string}[];
   profile: string; checklist: string[];
   notes: {kind: string; event_date: string; actor: string; reference: string}[];
   rules: {id: string; source: string; valid_from?:string; valid_until?:string; extra: boolean; published?: string; retired?: string}[];
@@ -232,6 +232,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
           {desk.findings.filter(f=>f.packet_id===p.id).map(f=><section key={f.ordinal}>
             <p>{f.ordinal}. {f.category} · page {f.page} · {f.reason} · assigned to {f.assignee}</p>
+            {f.response && <p>Proposed correction for review · {f.response}</p>}
             <Source packet={p} page={f.page} docs={desk.documents} base={base} code={code} />
             {desk.role==="ADVOCATE" && !desk.packets.some(n=>n.previous===p.id && n.stage!=="SUPERSEDED") &&
               <form onSubmit={e=>{

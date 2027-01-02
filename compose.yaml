@@ -25,6 +25,7 @@ services:
       timeout: 4s
       retries: 36
   core:
+    image: docket-core:lab
     build: {context: ., target: core}
     network_mode: service:identity
     depends_on:

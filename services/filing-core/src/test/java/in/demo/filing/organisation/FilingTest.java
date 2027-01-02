@@ -35,6 +35,7 @@ class FilingTest {
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate tx;
     @Autowired Scope scope;
+    @Autowired org.springframework.context.ConfigurableApplicationContext context;
     final String code = "f" + UUID.randomUUID().toString().substring(0, 10);
     final String root = "/v1/organisations";
     final String team = root + "/" + code + "/members";
@@ -157,6 +158,25 @@ class FilingTest {
             "extra",List.of(Map.of("category","INDEX","page",1,"note","Correct index"))),200);
         call(post(path+"/findings/2"),"lawyer",code,Map.of("subject","outsider"),409);
         call(post(path+"/findings/2"),"lawyer",code,Map.of("subject","lawyer"),200);
+        String job="/v1/jobs/"+id(first);
+        var statusRow=json.readTree(call(get(job),"lawyer",code,null,200));
+        assertEquals("RETURNED",statusRow.get("status").asText());
+        assertEquals(100,statusRow.get("progress").asInt());
+        assertTrue(call(get(job),"stranger",code,null,404).contains("traceId"));
+        String resolve="/v1/findings/"+statusRow.at("/findings/1/id").asText()+"/resolve";
+        var answer=Map.of("reason","Update page reference");
+        call(post(resolve),"owner",code,answer,404);
+        call(post(resolve),"lawyer",code,Map.of("reason"," "),400);
+        assertTrue(call(post(resolve),"lawyer",code,answer,200).contains("PENDING_REVIEW"));
+        call(post(resolve),"lawyer",code,answer,404);
+        String token=UUID.randomUUID().toString();
+        org.springframework.boot.test.util.TestPropertyValues.of("docket.receipt-firm="+code,"docket.receipt-token="+token).applyTo(context);
+        String lookup="/v1/internal/receipts/SIM-R-"+id(first);
+        http.perform(get(lookup).header("X-Firm",code)).andExpect(status().isUnauthorized());
+        http.perform(get(lookup).header("X-Firm",code+"x").header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
+        var resultRow=http.perform(get(lookup).header("X-Firm",code).header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("RETURNED",json.readTree(resultRow.getContentAsString()).get("status").asText());
         assertEquals(2,json.readTree(call(get(url),"lawyer",code,null,200)).get("findings").size());
         assertTrue(call(get("/v1/finance/desk"),"owner",code,null,200).contains("INDEX"));
         call(post(base),"owner",code,Map.of("order",build.get("order"),"resolution","No changes"),400);

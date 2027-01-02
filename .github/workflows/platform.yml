@@ -25,6 +25,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: helm/kind-action@v1.12.0
+        with:
+          install_only: true
+          version: v0.27.0
       - name: Verify rollback decisions and disposable deployment
         run: |
           bash tests/rollback.sh
@@ -33,9 +37,11 @@ jobs:
           export GRAFANA_PASSWORD=$(openssl rand -hex 24)
           trap 'docker compose down -v' EXIT
           docker compose config -q
-          docker compose up -d --build --wait --wait-timeout 240
+          docker compose up -d --build --wait --wait-timeout 240 || { docker compose ps -a; docker compose logs --tail 25 identity core relay; exit 1; }
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:5173/v1/system/ready
           curl -fsS http://127.0.0.1:5173/ | grep -q 'id="root"'
           docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
           docker compose exec -T db createdb -U postgres docket_drill
           docker compose run --rm -T -e PGDATABASE=docket_drill -v "$PWD/infra/stream/drill.py:/stream/drill.py:ro" relay python drill.py
+          bash tests/recovery.sh
+          bash tests/cluster.sh

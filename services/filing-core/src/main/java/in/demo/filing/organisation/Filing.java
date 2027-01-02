@@ -173,7 +173,7 @@ class Filing {
         return Map.of("documents", docs, "packets", packets, "role", c.role(), "rehearsal", rehearsal, "release", c.rules().release(),
             "profile",c.profile(),"checklist",c.rules().checklist(),
             "findings",db.queryForList("""
-                select packet_id,ordinal,page,category,reason,assignee from filing_finding
+                select packet_id,ordinal,page,category,reason,assignee,reference,response from filing_finding
                 where firm_id=? and matter_id=? order by packet_id,ordinal
                 """,c.firm(),matter),
             "notes",db.queryForList("select kind,event_date::text,reference,actor from matter_note where firm_id=? and matter_id=? order by event_date,recorded",c.firm(),matter),
