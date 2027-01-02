@@ -498,4 +498,19 @@ class FilingTest {
         tx.executeWithoutResult(s->assertEquals(0,db.queryForObject("select count(*) from analysis where firm_id=?",
             Integer.class,scope.bind(code))));
     }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="TEST_S3",matches=".+")
+    void storageBoundary() throws Exception {
+        var vault=new Vault(System.getenv("TEST_SCANNER"),"docket-private",System.getenv("TEST_S3"));
+        assertEquals("REJECTED",vault.scan("DOCKET_SCAN_TEST_MARKER".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        String doc=upload("PETITION",1);
+        String key=tx.execute(s->db.queryForObject("select storage_key from document_version where firm_id=? and id=?",
+            String.class,scope.bind(code),UUID.fromString(doc)));
+        assertNotNull(key);
+        var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create(System.getenv("TEST_S3")+"/docket-private/"+key)).build();
+        try (var client=java.net.http.HttpClient.newHttpClient()) {
+            assertEquals(403,client.send(request,java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+    }
 }

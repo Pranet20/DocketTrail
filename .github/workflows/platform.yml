@@ -46,3 +46,14 @@ jobs:
           bash tests/recovery.sh
           bash tests/operations.sh
           bash tests/cluster.sh
+  point-in-time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -i --network none --user postgres \
+            -v "$PWD/services/filing-core/src/main/resources/db/migration:/sql:ro" \
+            postgres:16-alpine bash -s <tests/pitr.sh

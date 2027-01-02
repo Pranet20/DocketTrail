@@ -31,7 +31,7 @@ jobs:
       - name: Verify local English worker and retrieval thresholds
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y tesseract-ocr-eng tesseract-ocr
+          sudo apt-get install -y clamav tesseract-ocr-eng tesseract-ocr
           python -m pip install -r services/intelligence/requirements.txt
           python services/intelligence/evaluate.py
       - name: Create restricted runtime login and run Java tests
@@ -45,6 +45,7 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d docket -v ON_ERROR_STOP=1 -c "CREATE ROLE docket_app LOGIN PASSWORD 'disposable-ci-app'"
           ./mvnw -B test
+          bash ../../tests/storage.sh
       - name: Type check and build
         working-directory: apps/web
-        run: npm ci && npm run build
+        run: npm ci && npm audit --audit-level=high && npm run build
