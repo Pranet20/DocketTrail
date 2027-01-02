@@ -1,0 +1,94 @@
+name: docket-lab
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: docket
+      POSTGRES_PASSWORD: ${MIGRATOR_PASSWORD:?set MIGRATOR_PASSWORD}
+      DOCKET_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, docket]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  identity:
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: [start-dev, --http-port=8180, --import-realm]
+    ports: ["127.0.0.1:8180:8180"]
+    volumes: ["./infra/docket-realm.json:/opt/keycloak/data/import/realm.json:ro"]
+    healthcheck:
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/8180; printf 'GET /realms/docket HTTP/1.0\r\n\r\n' >&3; read -r status <&3; [[ $$status == *200* ]]"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+  core:
+    build: {context: ., target: core}
+    network_mode: service:identity
+    depends_on:
+      db: {condition: service_healthy}
+      identity: {condition: service_healthy}
+    environment:
+      SPRING_PROFILES_ACTIVE: keycloak
+      DOCKET_URL: jdbc:postgresql://db:5432/docket
+      DOCKET_MIGRATOR: postgres
+      DOCKET_MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD}
+      DOCKET_PASSWORD: ${APP_PASSWORD}
+    volumes: ["clam:/var/lib/clamav:ro"]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8080/v1/system/ready]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  definitions:
+    build: {context: ., target: core}
+    profiles: [scanner]
+    user: clamav
+    entrypoint: [freshclam, --stdout]
+    volumes: ["clam:/var/lib/clamav"]
+  gateway:
+    build: {context: ., target: gateway}
+    depends_on:
+      core: {condition: service_healthy}
+    ports: ["127.0.0.1:5173:8080"]
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  relay:
+    build: {context: ., target: relay}
+    restart: on-failure
+    depends_on:
+      core: {condition: service_healthy}
+      kafka: {condition: service_started}
+    environment:
+      PGHOST: db
+      PGDATABASE: docket
+      PGUSER: docket_app
+      PGPASSWORD: ${APP_PASSWORD}
+      BROKERS: kafka:9092
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    volumes:
+      - ./infra/monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitor/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes: ["./infra/monitor/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  pg:
+  clam:

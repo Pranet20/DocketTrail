@@ -18,7 +18,7 @@ class Access {
             http.oauth2Login(login -> login.defaultSuccessUrl("/", true).failureUrl("/?login=failed"));
         }
         return http.authorizeHttpRequests(rules -> rules
-                .requestMatchers("/v1/system/status").permitAll()
+                .requestMatchers("/v1/system/status", "/v1/system/ready").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))
             .logout(logout -> logout.logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))

@@ -150,4 +150,24 @@ class PortalTest {
             }
         }
     }
+
+    @Test void traceWithoutPayloadAndRevokeIssuer() throws Exception {
+        var ready=f.http.perform(get("/v1/system/ready")).andReturn().getResponse();
+        assertEquals(204,ready.getStatus());
+        String doc=f.upload("PETITION",1);
+        var grant=Map.of("id",id,"recipient","guest","document",doc,"hours",1,"purpose","PRIVATE_MARKER");
+        var response=f.http.perform(post(desk+"shares").with(user("lawyer")).with(csrf())
+            .header("X-Firm",f.code).header("X-Docket-Trace","PRIVATE_MARKER")
+            .contentType("application/json").content(f.json.writeValueAsBytes(grant))).andReturn().getResponse();
+        assertEquals(204,response.getStatus());
+        UUID trace=UUID.fromString(response.getHeader("X-Docket-Trace"));
+        var rows=f.db.queryForList("select * from signal_outbox where trace=?",trace);
+        assertEquals(2,rows.size());
+        assertFalse(rows.toString().contains("PRIVATE_MARKER"));
+        assertNull(TraceFilter.current.get());
+        UUID member=f.db.queryForObject("select m.id from membership m join firm f on f.id=m.firm_id where f.code=? and m.subject='lawyer'",
+            UUID.class,f.code);
+        f.call(delete(f.team+"/"+member),"owner",f.code,null,200);
+        f.call(get(root+id+"/pdf"),"guest",f.code,null,404);
+    }
 }

@@ -7,3 +7,7 @@ target/
 __pycache__/
 .venv/
 .attach_pid*
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan

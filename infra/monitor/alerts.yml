@@ -1,0 +1,9 @@
+groups:
+  - name: delivery
+    rules:
+      - alert: RelayUnavailable
+        expr: up{job="relay"} == 0
+        for: 1m
+      - alert: UnobservedSignals
+        expr: docket_unreceived > 0
+        for: 5m

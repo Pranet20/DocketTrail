@@ -1,0 +1,9 @@
+.git
+**/.env*
+**/node_modules
+**/target
+**/dist
+**/.terraform
+**/__pycache__
+**/*.tfstate*
+**/*.tfvars
