@@ -11,6 +11,7 @@ db = relay.connect()
 with db, db.cursor() as cur:
     cur.execute("create temporary table signal_outbox(id uuid primary key default gen_random_uuid(), trace uuid, created timestamptz default now(), published timestamptz)")
     cur.execute("create temporary table signal_receipt(id uuid primary key)")
+    cur.execute("create temporary table isolated_signal(topic text,partition_id int,position_id bigint,event_id uuid,failures int,isolated_at timestamptz,replayed_at timestamptz,primary key(topic,partition_id,position_id))")
 topic = "drill-" + str(uuid4())
 admin = AdminClient({"bootstrap.servers": os.environ["BROKERS"]})
 admin.create_topics([NewTopic(topic, 1, 1)])[topic].result(20)
@@ -50,6 +51,22 @@ try:
         assert remaining == 0
         verify()
         print(mode, round(time.monotonic() - start, 3), "seconds", flush=True)
+    with db, db.cursor() as cur:
+        cur.execute("insert into signal_outbox(trace) values(gen_random_uuid()) returning id::text,trace::text")
+        event, trace = cur.fetchone()
+    producer.produce(topic, key=event, value="unparseable")
+    producer.produce(topic, key=event, value=trace)
+    assert producer.flush(10) == 0
+    end = time.monotonic() + 30
+    count = 0
+    while count < 2 and time.monotonic() < end:
+        count += relay.consume(db, consumer)
+    with db, db.cursor() as cur:
+        cur.execute("select failures from isolated_signal where isolated_at is not null")
+        assert cur.fetchall() == [(5,)]
+        cur.execute("select count(*) from signal_receipt where id=%s", (event,))
+        assert cur.fetchone()[0] == 1
+    print("PASS isolated after five failures and processed successor")
 finally:
     consumer.close()
     db.close()

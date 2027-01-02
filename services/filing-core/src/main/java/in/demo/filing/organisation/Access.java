@@ -18,6 +18,7 @@ class Access {
             http.oauth2Login(login -> login.defaultSuccessUrl("/", true).failureUrl("/?login=failed"));
         }
         return http.authorizeHttpRequests(rules -> rules
+                .requestMatchers("/actuator/prometheus").permitAll()
                 .requestMatchers("/v1/system/status", "/v1/system/ready", "/v1/internal/receipts/*").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))

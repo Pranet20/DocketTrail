@@ -33,6 +33,7 @@ services:
       identity: {condition: service_healthy}
     environment:
       SPRING_PROFILES_ACTIVE: keycloak
+      MANAGEMENT_BIND: 0.0.0.0
       DOCKET_URL: jdbc:postgresql://db:5432/docket
       DOCKET_MIGRATOR: postgres
       DOCKET_MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD}

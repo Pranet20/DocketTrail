@@ -1,5 +1,5 @@
 import os
-from uuid import UUID
+from isolation import process
 
 import psycopg2
 from confluent_kafka import Consumer, Producer
@@ -9,6 +9,7 @@ TOPIC = "docket.notice.created.v1"
 backlog = Gauge("docket_unpublished", "Waiting signals")
 pending = Gauge("docket_unreceived", "Signals without receipts")
 errors = Counter("docket_relay_errors", "Relay failures")
+isolated = Gauge("docket_quarantined", "Unresolved isolated events")
 effects = Counter("docket_receipts", "First observations")
 duplicates = Counter("docket_duplicates", "Replayed signals")
 
@@ -61,15 +62,9 @@ def consume(db, consumer):
     for msg in messages:
         if msg.error():
             raise RuntimeError("Broker unavailable")
-        event = str(UUID(msg.key().decode()))
-        trace = str(UUID(msg.value().decode()))
-        with db, db.cursor() as cur:
-            cur.execute("select 1 from signal_outbox where id=%s and trace=%s", (event, trace))
-            if not cur.fetchone():
-                raise ValueError("Unknown signal")
-            project(cur, event)
+        trace = process(db, msg, project)
         consumer.commit(message=msg, asynchronous=False)
-        print("projected trace=" + trace, flush=True)
+        print("projected trace=" + trace if trace else "isolated event", flush=True)
     return len(messages)
 
 
@@ -81,6 +76,8 @@ def measure(db):
         waiting, missing = cur.fetchone()
         backlog.set(waiting)
         pending.set(missing)
+        cur.execute("select count(*) from isolated_signal where isolated_at is not null and replayed_at is null")
+        isolated.set(cur.fetchone()[0])
 
 
 def main():
