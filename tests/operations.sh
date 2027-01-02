@@ -32,5 +32,4 @@ run -e PGUSER=postgres -e PGPASSWORD -e PGOPTIONS='-c role=docket_operator'
 if run -e PGUSER=postgres -e PGPASSWORD -e PGOPTIONS='-c role=docket_operator'; then exit 1; fi
 [[ $(db "select count(*) from replay_log l join signal_receipt r on r.id=l.event_id where r.id='$event'") == 1 ]]
 db "analyze signal_outbox; explain (analyze,buffers) select id from signal_outbox where published is null order by created,id limit 25"
-curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=up' |
-  python -c 'import json,sys; assert any(x["metric"]["job"]=="core" and x["value"][1]=="1" for x in json.load(sys.stdin)["data"]["result"])'
+bash tests/scrape.sh

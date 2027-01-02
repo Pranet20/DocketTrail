@@ -35,6 +35,7 @@ jobs:
           export MIGRATOR_PASSWORD=$(openssl rand -hex 24)
           export APP_PASSWORD=$(openssl rand -hex 24)
           export GRAFANA_PASSWORD=$(openssl rand -hex 24)
+          export DOCKET_DEMO_BASE=50000 DOCKET_DEMO_PAGE=125
           trap 'docker compose down -v' EXIT
           docker compose config -q
           docker compose up -d --build --wait --wait-timeout 200 || { docker compose ps -a; docker compose logs --tail 25 identity core relay; exit 1; }
@@ -46,6 +47,7 @@ jobs:
           bash tests/recovery.sh
           bash tests/operations.sh
           bash tests/cluster.sh
+          bash tests/journey.sh
   point-in-time:
     runs-on: ubuntu-latest
     timeout-minutes: 6

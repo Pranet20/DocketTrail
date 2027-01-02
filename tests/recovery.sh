@@ -11,5 +11,4 @@ done
 [[ $count == 1 ]]
 db pg_dump -U postgres -Fc docket | db pg_restore -U postgres -e -d docket_restore
 db psql -U postgres -d docket_restore -Atq -c "select count(*) from signal_receipt where id='$marker'" | grep -qx 1
-curl -fsS --retry 5 'http://127.0.0.1:9090/api/v1/query?query=up' |
-  python -c 'import json,sys; assert any(x["metric"]["job"]=="relay" and x["value"][1]=="1" for x in json.load(sys.stdin)["data"]["result"])'
+bash tests/scrape.sh

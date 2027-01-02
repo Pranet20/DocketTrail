@@ -34,6 +34,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: keycloak
       MANAGEMENT_BIND: 0.0.0.0
+      DOCKET_DEMO_BASE: ${DOCKET_DEMO_BASE:-0}
+      DOCKET_DEMO_PAGE: ${DOCKET_DEMO_PAGE:-0}
       DOCKET_URL: jdbc:postgresql://db:5432/docket
       DOCKET_MIGRATOR: postgres
       DOCKET_MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD}
@@ -89,7 +91,10 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
-    volumes: ["./infra/monitor/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro"]
+    volumes:
+      - ./infra/monitor/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro
+      - ./infra/monitor/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./infra/monitor/health.json:/var/lib/docket/health.json:ro
     ports: ["127.0.0.1:3000:3000"]
 volumes:
   pg:

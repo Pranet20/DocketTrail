@@ -100,7 +100,7 @@ with sync_playwright() as p:
             c.get_by_text("Upload or resume", exact=True).click()
             row = c.locator(".filing div").filter(has_text=kind + ".pdf v1")
             row.get_by_text("Add to index").click()
-        if os.getenv("TEST_AI"):
+        if os.getenv("TEST_AI") or os.getenv("TEST_PORTAL"):
             guest = signup()
             client = guest.get_by_text("Your user ID").inner_text().split()[-1]
             guest.get_by_label("Firm code").fill(firm)
@@ -136,6 +136,7 @@ with sync_playwright() as p:
             guest.get_by_text("No active shares").wait_for()
             guest.close()
             print("Intake, bilingual portal, scheduled delivery, revision, reply and revoke OK")
+        if os.getenv("TEST_AI"):
             preview = c.get_by_text("Preview pages", exact=True).first
             preview.press("Enter")
             c.locator(".filing img").first.wait_for()

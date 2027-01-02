@@ -15,7 +15,7 @@ start live
 sql -c 'create role docket_app'
 for migration in $(ls /sql/V*.sql | sort -V); do sql -f "$migration"; done
 sql <<'SQL'
-insert into firm(code,name,owner) values ('lab','Exercise','lead');
+insert into firm(code,name,owner,original_name) values ('lab','Exercise','lead','Exercise');
 insert into membership(firm_id,subject,role,issuer,id)
 select id,'former','ADVOCATE','lead',gen_random_uuid() from firm;
 insert into intake_request(firm_id,id,applicant,category,summary)
@@ -29,7 +29,7 @@ select pg_create_restore_point('before_cleanup');
 create table changes as select firm_id,'revoke' as action,id from membership union all select firm_id,'purge',id from intake_request;
 delete from membership where subject='former';
 delete from intake_request where applicant='guest';
-insert into firm(code,name,owner) values ('later','Later transaction','lead');
+insert into firm(code,name,owner,original_name) values ('later','Later transaction','lead','Later transaction');
 SQL
 sql -c 'copy changes to stdout' > "$root/markers"
 wal=$(sql -c "select pg_walfile_name(pg_current_wal_lsn())")
