@@ -170,4 +170,15 @@ class PortalTest {
         f.call(delete(f.team+"/"+member),"owner",f.code,null,200);
         f.call(get(root+id+"/pdf"),"guest",f.code,null,404);
     }
+
+    @Test void rejectAmbiguousInputAndMissingCsrf() throws Exception {
+        String body="{\"category\":\"SECRET_MARKER\",\"category\":\"NEW\",\"summary\":\"demo\",\"id\":\""+id+"\"}";
+        var result=f.http.perform(post(root+"intake").with(user("guest")).with(csrf())
+            .header("X-Firm",f.code).contentType("application/json").content(body)).andReturn().getResponse();
+        assertEquals(400,result.getStatus());
+        assertFalse(result.getContentAsString().contains("SECRET_MARKER"));
+        assertEquals(403,f.http.perform(post(root+"intake").with(user("guest")).header("X-Firm",f.code)
+            .contentType("application/json").content("{}")).andReturn().getResponse().getStatus());
+        assertFalse(inbox("guest").contains("UNVERIFIED"));
+    }
 }

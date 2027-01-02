@@ -150,6 +150,12 @@ class FilingTest {
         call(post(registry),"lawyer",code,receive,403);
         call(get(registry),"registry",code,null,404);
         String receipt = call(post(registry),"registry",code,receive,200);
+        String serviceKey=UUID.randomUUID().toString();
+        org.springframework.boot.test.util.TestPropertyValues.of("docket.receipt-firm="+code,"docket.receipt-token="+serviceKey).applyTo(context);
+        var recovered=http.perform(get("/v1/internal/receipts/SIM-R-"+id(first)).header("X-Firm",code)
+            .header("Authorization","Bearer "+serviceKey)).andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("RECEIVED",json.readTree(recovered.getContentAsString()).get("status").asText());
+        assertEquals("SIM-R-"+id(first),json.readTree(recovered.getContentAsString()).get("receiptId").asText());
         call(get(registry),"registry",code,null,200);
         call(get(registry),"lawyer",code,null,403);
         assertEquals(receipt,call(post(registry),"registry",code,receive,200));
@@ -169,8 +175,7 @@ class FilingTest {
         call(post(resolve),"lawyer",code,Map.of("reason"," "),400);
         assertTrue(call(post(resolve),"lawyer",code,answer,200).contains("PENDING_REVIEW"));
         call(post(resolve),"lawyer",code,answer,404);
-        String token=UUID.randomUUID().toString();
-        org.springframework.boot.test.util.TestPropertyValues.of("docket.receipt-firm="+code,"docket.receipt-token="+token).applyTo(context);
+        String token=serviceKey;
         String lookup="/v1/internal/receipts/SIM-R-"+id(first);
         http.perform(get(lookup).header("X-Firm",code)).andExpect(status().isUnauthorized());
         http.perform(get(lookup).header("X-Firm",code+"x").header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
