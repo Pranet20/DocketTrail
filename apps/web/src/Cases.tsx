@@ -1,3 +1,4 @@
+import { Portfolio } from "./Portal";
 import { Filing } from "./Filing";
 import { useState } from "react";
 import { request } from "./Firms";
@@ -68,6 +69,7 @@ export function Cases({ code, csrf, id }: { code: string; csrf: string; id: stri
         <p>{m.client_name} · {m.status} · v{m.version}</p>
         {m.status === "OPEN" && <Filing actor={id} code={code} csrf={csrf} matter={m.id} />}
         {m.lead === id && <>
+          <Portfolio code={code} csrf={csrf} matter={m.id} />
           <button onClick={() => void sync("matters/" + m.id, {
             status: m.status === "OPEN" ? "CLOSED" : "OPEN", version: m.version
           }, "PUT")}>{m.status === "OPEN" ? "Close case" : "Reopen case"}</button>

@@ -44,7 +44,7 @@ class Filing {
         this.rehearsal = rehearsal;
     }
 
-    record Proposal(String profile, String source, boolean extra) {}
+    record Proposal(String profile, String source, boolean extra, java.time.LocalDate start, java.time.LocalDate end) {}
     record Entry(String kind, java.time.LocalDate date, String reference) {}
     record Rules(String release, String title, List<String> checklist) {}
 
@@ -56,8 +56,11 @@ class Filing {
         var checklist = new ArrayList<>(List.of("PETITION","ANNEXURE"));
         if (!district) checklist.add("AFFIDAVIT");
         var active = db.queryForList("""
-            select id,extra from rule_revision where firm_id=? and profile=? and published is not null and retired is null
+            select id,extra,coalesce(daterange(valid_from,valid_until,'[)') @>
+            (current_timestamp at time zone 'Asia/Kolkata')::date,false) as valid from rule_revision where firm_id=? and profile=? and published is not null and retired is null
             """,firm,profile);
+        if (active.size()>1 || active.size()==1 && !Boolean.TRUE.equals(active.get(0).get("valid")))
+            return new Rules("PAUSED_REVIEW",title,List.of());
         if (!active.isEmpty()) {
             release += "-" + active.get(0).get("id");
             if ((boolean) active.get(0).get("extra")) checklist.add("VAKALATNAMA");
@@ -76,10 +79,12 @@ class Filing {
         var detail = cases.detail(a,matter);
         if (team.role(a.firm(),a.user()) != Team.Role.OWNER || !detail.get("profile_id").equals(input.profile()))
             throw new NoSuchElementException("Assigned owner required");
+        if (input.start()!=null && input.end()!=null && !input.start().isBefore(input.end()))
+            throw new IllegalArgumentException("End must follow start");
         UUID id = UUID.randomUUID();
         if (db.update("""
-            insert into rule_revision(firm_id,id,profile,author,source,extra) values (?,?,?,?,?,?) on conflict do nothing
-            """,a.tenant(),id,input.profile(),a.user(),note(input.source()),input.extra())!=1)
+            insert into rule_revision(firm_id,id,profile,author,source,extra,valid_from,valid_until) values (?,?,?,?,?,?,?,?) on conflict do nothing
+            """,a.tenant(),id,input.profile(),a.user(),note(input.source()),input.extra(),input.start(),input.end())!=1)
             throw new IllegalStateException("Resolve pending proposal first");
         scope.log(a.tenant(),a.user(),"PROPOSE",id);
         return Map.of("id",id);
@@ -172,7 +177,7 @@ class Filing {
                 where firm_id=? and matter_id=? order by packet_id,ordinal
                 """,c.firm(),matter),
             "notes",db.queryForList("select kind,event_date::text,reference,actor from matter_note where firm_id=? and matter_id=? order by event_date,recorded",c.firm(),matter),
-            "rules",db.queryForList("select id,source,extra,published,retired from rule_revision where firm_id=? and profile=? order by published desc",c.firm(),c.profile()));
+            "rules",db.queryForList("select id,source,extra,published,retired,valid_from,valid_until from rule_revision where firm_id=? and profile=? order by published desc",c.firm(),c.profile()));
     }
 
     @PostMapping("/uploads")
@@ -318,6 +323,7 @@ class Filing {
     ResponseEntity<Map<String, Object>> build(@RequestHeader("X-Firm") String code, @PathVariable UUID matter,
                                               Principal actor, @RequestBody Build input) {
         Context c = context(code, matter, actor);
+        if ("PAUSED_REVIEW".equals(c.rules().release())) throw new IllegalStateException("Review rule dates before filing");
         if (input.order() == null || input.order().isEmpty() || input.order().size() > 30)
             throw new IllegalArgumentException("Choose 1–30 versions in index order");
         var prior = db.queryForList("""
@@ -398,6 +404,7 @@ class Filing {
         var p = one("select stage,digest,manifest,advocate from packet where firm_id=? and matter_id=? and id=?",
             c.firm(), matter, id);
         String stage = (String) p.get("stage");
+        if ("PAUSED_REVIEW".equals(c.rules().release())) throw new IllegalStateException("Review rule dates before filing");
         if (!tag.equals("\"" + p.get("digest") + "\"") || "SUPERSEDED".equals(stage)
                 || !p.get("manifest").toString().startsWith(c.rules().release() + "|" + matter + "|" + c.version() + "\n"))
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED);

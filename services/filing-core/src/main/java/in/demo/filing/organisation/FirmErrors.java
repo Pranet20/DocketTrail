@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {FirmController.class, Matters.class, Filing.class, Dispatch.class, Finance.class, Intelligence.class})
+@RestControllerAdvice(assignableTypes = {FirmController.class, Matters.class, Filing.class, Dispatch.class, Finance.class, Intelligence.class, Portal.class})
 public class FirmErrors {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalid(IllegalArgumentException error) {

@@ -1,3 +1,4 @@
+import { Sharing } from "./Portal";
 import { Intelligence } from "./Intelligence";
 import { Finance } from "./Finance";
 import { Dispatch } from "./Dispatch";
@@ -10,11 +11,11 @@ type Packet = { id: string; stage: string; digest: string; manifest: string; pre
 type Desk = { findings:{packet_id:string;ordinal:number;category:string;page:number;reason:string;assignee:string}[];
   profile: string; checklist: string[];
   notes: {kind: string; event_date: string; actor: string; reference: string}[];
-  rules: {id: string; source: string; extra: boolean; published?: string; retired?: string}[];
+  rules: {id: string; source: string; valid_from?:string; valid_until?:string; extra: boolean; published?: string; retired?: string}[];
   documents: DocumentRow[]; packets: Packet[]; role: string; rehearsal: boolean; release: string };
 type Props = { actor: string; code: string; csrf: string; matter: string };
 
-function Preview({base,code,doc}:{base:string;code:string;doc:DocumentRow}) {
+function Preview({base,code,doc,start=1,label}:{start?:number;label?:string;base:string;code:string;doc:DocumentRow}) {
   const [page,setPage]=useState(0);
   const [image,setImage]=useState("");
   const [error,setError]=useState("");
@@ -36,7 +37,7 @@ function Preview({base,code,doc}:{base:string;code:string;doc:DocumentRow}) {
     return ()=>{controller.abort();if (url) URL.revokeObjectURL(url);};
   },[base,code,doc.id,page]);
   return <section>
-    <button onClick={()=>setPage(page?0:1)}>{page?"Close preview":"Preview pages"}</button>
+    <button onClick={()=>setPage(page?0:start)}>{page?"Close preview":label??"Preview pages"}</button>
     {page>0 && <>
       <button disabled={page===1} onClick={()=>setPage(page-1)}>Previous page</button>
       <button disabled={page===doc.pages} onClick={()=>setPage(page+1)}>Next page</button>
@@ -44,6 +45,19 @@ function Preview({base,code,doc}:{base:string;code:string;doc:DocumentRow}) {
       {image && <img style={{maxWidth:"100%"}} src={image} alt={doc.filename+" page "+page} />}
     </>}
   </section>;
+}
+
+function Source({packet,page,docs,base,code}:{packet:Packet;page:number;docs:DocumentRow[];base:string;code:string}) {
+  if (page===1) return <details><summary>Inspect index</summary><pre>{packet.manifest}</pre></details>;
+  for (const line of packet.manifest.split("\n")) {
+    const range=line.match(/ pp\. (\d+)-(\d+) ([a-f0-9-]{36}) /);
+    if (!range || page<Number(range[1]) || page>Number(range[2])) continue;
+    const doc=docs.find(d=>d.id===range[3]);
+    const start=page-Number(range[1])+1;
+    if (doc) return <Preview base={base} code={code} doc={doc} start={start}
+      label={`Inspect ${doc.filename} v${doc.revision} page ${start}`} />;
+  }
+  return <p>Clear the document filter or inspect the full packet.</p>;
 }
 
 function differences(prior:string,current:string) {
@@ -145,14 +159,17 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           {desk.role === "OWNER" && <form onSubmit={e => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            void run(() => api("/rules",{profile:desk.profile,source:data.get("source"),extra:data.has("extra")}));
+            void run(() => api("/rules",{profile:desk.profile,source:data.get("source"),extra:data.has("extra"),
+              start:data.get("start")||null,end:data.get("end")||null}));
           }}>
+            <label>First valid IST date (optional)<input type="date" name="start" /></label>
+            <label>First excluded IST date (optional)<input type="date" name="end" /></label>
             <label>Provisional rule source<input required name="source" maxLength={300} /></label>
             <label><input type="checkbox" name="extra" /> Require Vakalatnama in this exercise</label>
             <button>Propose change</button>
           </form>}
           {desk.rules.map(r => <p key={r.id}>{r.source} · {r.extra ? "Extra document" : "Base checklist"} ·
-            {r.retired ? "Archived" : r.published ?? "Pending"}
+            {r.valid_from??"Unbounded"} to {r.valid_until??"unbounded"} · {r.retired ? "Archived" : r.published ?? "Pending"}
             {!r.published && desk.role === "ADVOCATE" && <>
               <button onClick={() => void run(() => api("/rules/"+r.id+"/publish",{}))}>Publish for firm</button>
               <button onClick={() => void run(() => api("/rules/"+r.id+"/reject",{}))}>Reject proposal</button>
@@ -200,6 +217,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           await api("/packets", { order: order.map(x => x.id), resolution: notes });
           setNotes("");
         })}>Assemble review PDF</button>
+        {desk.role === "ADVOCATE" && <Sharing code={code} csrf={csrf} matter={matter} docs={desk.documents} />}
         {desk.role === "ADVOCATE" && <Dispatch code={code} csrf={csrf} matter={matter} packets={desk.packets} />}
         {desk.packets.map(p => <article key={p.id}>
           <h4>{p.stage} · Simulation</h4>
@@ -214,6 +232,7 @@ export function Filing({ actor, code, csrf, matter }: Props) {
           {p.defect && <p>Page {p.defect_page} · {p.defect}</p>}
           {desk.findings.filter(f=>f.packet_id===p.id).map(f=><section key={f.ordinal}>
             <p>{f.ordinal}. {f.category} · page {f.page} · {f.reason} · assigned to {f.assignee}</p>
+            <Source packet={p} page={f.page} docs={desk.documents} base={base} code={code} />
             {desk.role==="ADVOCATE" && !desk.packets.some(n=>n.previous===p.id && n.stage!=="SUPERSEDED") &&
               <form onSubmit={e=>{
                 e.preventDefault();

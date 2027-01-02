@@ -1,3 +1,4 @@
+import { Portal, Operations } from "./Portal";
 import { Finance } from "./Finance";
 import { Dispatch } from "./Dispatch";
 import { Registry } from "./Registry";
@@ -71,6 +72,8 @@ export function Workspace() {
       </article>)}
     </fieldset>
     <p role="status">{message === "Checking session…" ? "" : message}</p>
+    {code && <Portal key={"portal"+code} code={code} csrf={me.csrf} />}
+    {code && <Operations key={"ops"+code} code={code} csrf={me.csrf} />}
     {code && <Finance key={"finance"+code} code={code} csrf={me.csrf} />}
     {code && <Dispatch key={"inbox"+code} code={code} csrf={me.csrf} />}
     {code && <Cases key={code} code={code} {...me} />}
