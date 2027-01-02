@@ -5,7 +5,7 @@ export AWS_DEFAULT_REGION=us-east-1 AWS_EC2_METADATA_DISABLED=true
 export TEST_S3=http://127.0.0.1:9000
 docker run -d --rm --name exercise-storage -p 127.0.0.1:9000:9000 \
   -e MINIO_ROOT_USER="$AWS_ACCESS_KEY_ID" -e MINIO_ROOT_PASSWORD="$AWS_SECRET_ACCESS_KEY" \
-  quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
+  chainguard/minio@sha256:474964d16792c39330e2c0abbf52ed515c3e4ac0fcdec977705ee1eae4e63e60 server /tmp/exercise
 trap 'docker stop exercise-storage' EXIT
 curl --retry 15 --retry-connrefused --retry-delay 2 -fsS "$TEST_S3/minio/health/ready"
 aws --endpoint-url "$TEST_S3" s3api create-bucket --bucket docket-private
