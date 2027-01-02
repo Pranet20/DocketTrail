@@ -33,3 +33,5 @@ if run -e PGUSER=postgres -e PGPASSWORD -e PGOPTIONS='-c role=docket_operator'; 
 [[ $(db "select count(*) from replay_log l join signal_receipt r on r.id=l.event_id where r.id='$event'") == 1 ]]
 db "analyze signal_outbox; explain (analyze,buffers) select id from signal_outbox where published is null order by created,id limit 25"
 bash tests/scrape.sh
+trace=$(db "insert into signal_outbox(trace) values(gen_random_uuid()) returning trace")
+docker compose exec -T relay python - "$trace" <tests/telemetry.py

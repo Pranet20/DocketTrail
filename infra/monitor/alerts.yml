@@ -19,3 +19,6 @@ groups:
       - alert: IsolatedEvents
         expr: docket_quarantined > 0
         for: 1m
+      - alert: ObservationLoss
+        expr: increase(docket_telemetry_dropped_total[5m]) > 0
+        for: 30s

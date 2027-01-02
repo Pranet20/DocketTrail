@@ -1,3 +1,4 @@
+import observe
 import os
 from isolation import process
 
@@ -64,6 +65,17 @@ def consume(db, consumer):
             raise RuntimeError("Broker unavailable")
         trace = process(db, msg, project)
         consumer.commit(message=msg, asynchronous=False)
+        if trace and observe.enabled() and msg.topic() == TOPIC:
+            try:
+                with db, db.cursor() as cur:
+                    cur.execute("""select s.id::text,s.trace::text,(extract(epoch from s.created)*1e9)::bigint,
+                                   (extract(epoch from r.received)*1e9)::bigint from signal_outbox s
+                                   join signal_receipt r using(id) where s.id=%s""", (msg.key().decode(),))
+                    sample = cur.fetchone()
+                if sample and sample[3] >= sample[2]:
+                    observe.record(sample)
+            except psycopg2.Error:
+                observe.dropped.inc()
         print("projected trace=" + trace if trace else "isolated event", flush=True)
     return len(messages)
 

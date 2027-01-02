@@ -25,6 +25,6 @@ FROM python:3.12-slim AS relay
 WORKDIR /stream
 COPY infra/stream/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY infra/stream/relay.py infra/stream/isolation.py ./
+COPY infra/stream/relay.py infra/stream/isolation.py infra/stream/observe.py ./
 USER 10001
 CMD ["python","-u","relay.py"]
